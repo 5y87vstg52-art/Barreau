@@ -186,7 +186,7 @@ function renderAccueil(){
   $app.innerHTML=`
   <section class="hero">
     <h1>Entraîne-toi à défendre, même commis d'office.</h1>
-    <p class="muted">Un dossier tombe, tu as 15 minutes avec ton client (${ref('C.P.P.','4303','C.P.P. art. 4303')}), puis le Procureur attaque. Repère les vices de procédure, pose les bonnes questions, réponds au Procureur et plaide. Tout est basé sur le <b>Guide de la justice de San Andreas</b>.</p>
+    <p class="muted">Un dossier tombe, tu as 15 minutes avec ton client (${ref('C.P.P.','4303','C.P.P. art. 4303')}), puis c'est la comparution au poste : les agents donnent leur version devant le Procureur, tu les interroges et tu défends ton client. Repère les vices de procédure, pose les bonnes questions, réponds au Procureur et plaide. Tout est basé sur le <b>Guide de la justice de San Andreas</b>.</p>
     <div class="row" style="margin-top:14px"><button class="btn" data-go="simulation">⚖️ Lancer une comparution</button><button class="btn ghost" data-go="objections">Entraînement objections</button><button class="btn ghost" data-go="livret">Livret des peines</button></div>
   </section>
   <div class="grid">
@@ -203,10 +203,11 @@ function renderAccueil(){
     <ol class="muted">
       <li><b>Dossier</b> : coche les irrégularités. Les pièges sont des actes <i>réguliers</i> au regard du C.P.P.</li>
       <li><b>Entretien</b> : 4 questions à ton client.</li>
-      <li><b>Proposition du Procureur</b> : plaider coupable à la peine nominale, négociation ou audience (${ref('C.P.P.','4201')}).</li>
-      <li><b>Débats</b> : réponds au Procureur.</li>
-      <li><b>Plaidoirie</b> écrite, analysée automatiquement.</li>
-      <li><b>Décision et bilan</b>, avec les articles à connaître.</li>
+      <li><b>Comparution au poste</b> : les agents interpellateurs exposent leur version devant le Procureur, tu les interroges (3 questions).</li>
+      <li><b>Proposition du Procureur</b> : plaider coupable, négociation, abandon des poursuites ou renvoi devant le juge (${ref('C.P.P.','4201')}).</li>
+      <li><b>Échanges</b> avec les agents et le Procureur, puis tes <b>observations finales</b>, analysées automatiquement.</li>
+      <li><b>Décision du Procureur</b> : classement sans suite, accord, ou prononcé unilatéral (${ref('C.P.P.','4203')}).</li>
+      <li>Affaires réservées au <b>tribunal</b> (crimes majeurs, banques) : après le poste, le Procureur transmet au juge (${ref('C.P.P.','4204')}) et tu plaides à l'audience.</li>
     </ol>
   </div>`;
 }
@@ -230,7 +231,8 @@ function delaiPrescription(l){const n=l.niv;return n<=1?14:n<=3?21:n===4?60:null
 function faitsPour(c,x){
   const num=parseInt(c.num);const fam=c.code==='C.P.'?Math.floor(num/100):0;
   const v=rand(["un commerçant","une passante","un riverain","un employé de station-service"]);
-  if(fam>=41&&fam<=45) return `Des faits de ${c.titre.toLowerCase()} ont été signalés à ${x.lieu} vers ${hm(x.t0-20)}. ${v[0].toUpperCase()+v.slice(1)} a appelé le 911 ; à l'arrivée des agents, ${x.client.nom} a été désigné(e) comme l'auteur(e) des faits.`;
+  if(fam>=41&&fam<=45) return `Des faits ${de(c.titre.toLowerCase())} ont été signalés à ${x.lieu} vers ${hm(x.t0-20)}. ${v[0].toUpperCase()+v.slice(1)} a appelé le 911 ; à l'arrivée des agents, ${x.client.nom} a été désigné(e) comme l'auteur(e) des faits.`;
+  if(/^Braquage/.test(c.titre)) return `Un ${c.titre.toLowerCase()} a été signalé à ${x.lieu} vers ${hm(x.t0-25)}. Après l'intervention des unités, ${x.client.nom} a été interpellé(e) à proximité des lieux.`;
   if(fam===51) return `Un signalement a été reçu à ${x.lieu} vers ${hm(x.t0-25)}. ${x.client.nom} a été interpellé(e) à proximité, en possession d'objets correspondant à la description.`;
   if(fam===61) return `Lors d'un contrôle à ${x.lieu}, les agents déclarent avoir découvert une arme sur ${x.client.nom}.`;
   if(fam>=71&&fam<=75) return `Au cours d'une intervention à ${x.lieu}, les agents reprochent à ${x.client.nom} son comportement à leur égard et vis-à-vis de la procédure en cours.`;
@@ -446,32 +448,63 @@ const PROC_GEN=[
 /* ========================================================================
    SIMULATION
    ======================================================================== */
+/* Questions de l'avocat aux agents lors de la comparution au poste */
+const AGENT_Q={
+ miranda_delai:{q:"Officier, à quelle heure exacte avez-vous notifié ses droits Miranda à mon client ?",r:x=>`…À ${hm(x.t0+x.mirDelay)}, une fois la situation sécurisée. On devait d'abord terminer la fouille du véhicule.`,non:"Dans la foulée du menottage, moins de dix minutes après.",spin:"Sur place, l'individu a reconnu les faits."},
+ miranda_incomplet:{q:"Pouvez-vous répéter mot pour mot les droits que vous lui avez notifiés ?",r:()=>`Je lui ai dit qu'il avait le droit de garder le silence et le droit à un avocat. …C'est l'essentiel, non ?`,non:"Le silence, l'utilisation de ses propos contre lui, boire et manger, l'avocat, l'avocat commis d'office. Les cinq.",spin:"Lors de son audition, il a fait des déclarations qui l'accablent."},
+ controle:{q:"Sur quel fait précis vous êtes-vous appuyé pour contrôler mon client ?",r:()=>`C'était… un contrôle aléatoire. Il traînait dans le secteur.`,non:"Nous intervenions sur appel, et il correspondait au signalement transmis par le central.",spin:"C'est le contrôle de l'individu qui nous a permis de découvrir l'infraction."},
+ fouille:{q:"Au moment de la fouille, mon client était-il en état d'arrestation ? Avait-il donné son accord ?",r:()=>`Non. On l'a fouillé d'abord, et on l'a arrêté à cause de ce qu'on a trouvé.`,non:"Il était déjà en état d'arrestation, la fouille est venue après.",spin:"La fouille a permis de découvrir des éléments à charge."},
+ fouille_sexe:{q:"Qui a fouillé ma cliente ? Une agente était-elle disponible ?",r:()=>`C'est moi. Ma collègue était là, oui, mais elle s'occupait du véhicule.`,non:"Ma collègue s'en est chargée, comme le prévoit la procédure.",spin:"La fouille de l'intéressée a permis de découvrir des éléments à charge."},
+ scelle:{q:"Quand la pièce saisie a-t-elle été exploitée, et avec quelle autorisation ?",r:()=>`Le mercredi. On n'avait pas encore eu le retour du Procureur, mais on a avancé.`,non:"Le lendemain matin, moins de 24 heures après la saisie.",spin:"La pièce saisie et exploitée confirme sa culpabilité."},
+ avocat:{q:"Mon client a-t-il demandé un avocat ? Qui avez-vous contacté ?",r:()=>`Il en a parlé, oui… On n'a appelé personne, on voulait finir l'audition.`,non:"Il n'en a demandé un qu'à la fin de l'audition, et nous vous avons appelé.",spin:"Pendant l'audition, ses réponses étaient contradictoires."},
+ video:{q:"Votre caméra-piéton était-elle allumée ? Où est l'enregistrement ?",r:()=>`Elle tournait, oui. L'enregistrement… n'a pas été versé au dossier.`,non:"Je n'avais pas de caméra ce jour-là.",spin:"Les faits sont consignés dans mon rapport."},
+ medecin:{q:"Mon client a-t-il demandé un médecin pendant sa garde à vue ?",r:()=>`Il a demandé, oui. On avait d'autres priorités, et pour moi ce n'était pas grave.`,non:"Non, il n'a rien demandé et n'était pas blessé.",spin:"La garde à vue s'est déroulée normalement."},
+ prescription:{q:"À quelle date les faits ont-ils été commis, et quel acte d'enquête a été fait depuis ?",r:x=>`Il y a ${x.presJours} jours. On l'a reconnu aujourd'hui par hasard ; il n'y avait pas eu d'enquête entre-temps.`,non:"Il y a quelques jours seulement.",spin:"Les faits sont établis."},
+ temoin:{q:"Le témoin a-t-il identifié mon client avec certitude ?",r:()=>`Il dit qu'il pense que c'était lui. Il faisait nuit, il était assez loin.`,non:"Il l'a reconnu formellement, en plein jour, à quelques mètres.",spin:"Un témoin a identifié l'individu sur les lieux."},
+ legitime:{q:"Avez-vous recueilli le témoignage du gérant de la supérette ?",r:()=>`Il a dit que la victime avait attaqué la première avec une batte… On ne l'a pas mis dans le rapport.`,non:"Personne n'a vu le début de l'altercation.",spin:"La victime présente des blessures."},
+ comp2305:{q:"Combien de temps avez-vous attendu la réponse du DOJ avant de tenter la comparution procédurale ?",r:()=>`Sept minutes environ. On avait d'autres appels en attente.`,non:"Plus d'un quart d'heure, comme le prévoit le texte.",spin:"L'individu avait d'ailleurs accepté un plaider coupable avant votre arrivée."},
+ alibi:{q:"Avez-vous vérifié où se trouvait mon client au moment des faits ?",r:()=>`Non, on ne l'a pas vérifié.`,non:"Il a été interpellé sur les lieux mêmes, en flagrant délit.",spin:"Tout indique qu'il était sur les lieux."}
+};
+const AGENT_NEUTRES=[
+ {q:"Pourquoi avez-vous menotté mon client ?",r:"Il a tenté de prendre la fuite. Le menottage était justifié."},
+ {q:"Avez-vous rédigé votre rapport vous-même ?",r:"Oui, avec mon binôme, qui l'a cosigné."},
+ {q:"Combien de temps a duré la garde à vue ?",r:"Un peu plus de deux heures, pour les besoins de l'enquête."},
+ {q:"Connaissiez-vous mon client avant les faits ?",r:"Non, jamais vu."}
+];
+const FOND=['temoin','alibi','legitime'];
+
 let SIM=null;
-const PHASES=["Dossier","Entretien","Proposition","Débats","Plaidoirie","Décision"];
+const PH_POSTE=[['dossier','Dossier'],['entretien','Entretien'],['agents','Comparution au poste'],['plea','Proposition'],['debats','Échanges'],['plaidoirie','Plaidoirie'],['verdict','Décision']];
+const PH_TRIB=[['dossier','Dossier'],['entretien','Entretien'],['agents','Comparution au poste'],['debats','Audience au tribunal'],['plaidoirie','Plaidoirie'],['verdict','Verdict']];
 function renderSimIntro(){
-  const fams=[['','Aléatoire'],['41-45','Atteintes aux personnes'],['51','Atteintes aux biens'],['61','Armes'],['71-75','Autorité & justice'],['81','Stupéfiants'],['91-93','Économique'],['101-103','Route, mer, air']];
+  const fams=[['','Aléatoire'],['41-45','Atteintes aux personnes'],['51','Atteintes aux biens (vols, braquages…)'],['61','Armes'],['71-75','Autorité & justice'],['81','Stupéfiants'],['91-93','Économique'],['101-103','Route, mer, air']];
   $app.innerHTML=`
-  <div class="card"><h2>Nouvelle comparution</h2>
-    <p class="muted">Tu es avocat commis d'office. Le Procureur est intervenu, donc un avocat doit obligatoirement être appelé (${ref('C.P.P.','4105')}). Tu reçois le dossier.</p>
+  <div class="card"><h2>Nouvelle affaire</h2>
+    <p class="muted">Tu es avocat commis d'office. Dès que le Procureur intervient, un avocat doit obligatoirement être appelé (${ref('C.P.P.','4105')}). L'affaire passe d'abord en <b>comparution au poste</b> : les agents qui ont procédé à l'arrestation exposent leur version devant le Procureur, qui décide de la suite (${ref('C.P.P.','4201')}). Seules les affaires réservées au tribunal vont ensuite devant un juge.</p>
     <div class="row" style="margin:12px 0">
+      <label style="flex:1;min-width:200px">Type d'affaire<select id="simMode"><option value="">Aléatoire</option><option value="poste">Comparution au poste (délits, crimes, braquages simples)</option><option value="trib">Poste puis tribunal (crimes majeurs, banques)</option></select></label>
       <label style="flex:1;min-width:200px">Type d'infraction<select id="simFam">${fams.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('')}</select></label>
-      <label style="flex:1;min-width:200px">Difficulté<select id="simDiff"><option value="1">Facile : délits, failles visibles</option><option value="2" selected>Normal</option><option value="3">Difficile : crimes, failles cachées, plus de pièges</option></select></label>
+      <label style="flex:1;min-width:200px">Difficulté<select id="simDiff"><option value="1">Facile : délits, failles visibles</option><option value="2" selected>Normal</option><option value="3">Difficile : failles cachées, plus de pièges</option></select></label>
     </div>
     <button class="btn" id="startSim">Recevoir le dossier</button>
   </div>`;
-  document.getElementById('startSim').onclick=()=>{SIM=genCase(document.getElementById('simFam').value,+document.getElementById('simDiff').value);simRender()};
+  document.getElementById('startSim').onclick=()=>{SIM=genCase(document.getElementById('simFam').value,+document.getElementById('simDiff').value,document.getElementById('simMode').value);simRender()};
 }
 function inFam(l,f){if(!f)return true;if(l.code!=='C.P.')return false;const n=Math.floor(parseInt(l.num)/100);const[a,b]=f.split('-').map(Number);return n>=a&&n<=(b||a)}
-function genCase(fam,diff){
-  let pool=LIVRET.filter(l=>l.niv>=2&&l.niv<=(diff===3?5:4)&&l.amende!=null&&(diff>1||l.niv<=3));
+function genCase(fam,diff,mode){
+  if(!mode)mode=Math.random()<(diff===3?0.35:0.15)?'trib':'poste';
+  let pool=mode==='trib'?LIVRET.filter(l=>l.tribunal&&l.amende!=null):LIVRET.filter(l=>!l.tribunal&&l.niv>=2&&l.niv<=4&&l.amende!=null&&(diff>1||l.niv<=3));
   let p2=pool.filter(l=>inFam(l,fam));if(p2.length)pool=p2;
   const main=rand(pool);const charges=[main];
-  const others=LIVRET.filter(l=>l!==main&&l.niv>=2&&l.niv<=4&&l.amende!=null&&l.min);
+  const others=LIVRET.filter(l=>l!==main&&!l.tribunal&&l.niv>=2&&l.niv<=4&&l.amende!=null&&l.min);
   if(Math.random()<0.45&&others.length)charges.push(rand(others));
   const fem=Math.random()<0.45;
-  const x={charges,diff,fem,
+  const proc=rand(PROCS);
+  const x={charges,diff,fem,mode,
     client:{nom:rand(fem?PRENOMS_F:PRENOMS_H)+' '+rand(NOMS),age:randInt(19,55)},
-    lieu:rand(LIEUX),agent:rand(AGENTS_H),juge:rand(JUGES),proc:rand(PROCS),t0:randInt(18*60,23*60),mirDelay:randInt(22,38)};
+    lieu:rand(LIEUX),agent:rand(AGENTS_H),juge:rand(JUGES),proc,procAddr:/Procureure/.test(proc)?'Madame la Procureure':'Monsieur le Procureur',
+    poste:rand(['Mission Row','Vespucci','Sandy Shores','Paleto Bay','Davis']),t0:randInt(18*60,23*60),mirDelay:randInt(22,38)};
+  x.agent2=rand(AGENTS_H.filter(a=>a!==x.agent));
   const lp=delaiPrescription(main);x.presJours=lp?lp+randInt(3,9):0;
   const nb=diff===1?randInt(1,2):diff===2?randInt(0,2):randInt(1,3);
   const elig=shuffle(FAILLES.filter(f=>(!f.fem||fem)&&(!f.cond||f.cond(x))&&(diff>1||f.indice)));
@@ -484,29 +517,38 @@ function genCase(fam,diff){
   x.att=sample(ATTENUANTES,randInt(1,2));
   x.coupable=failles.length===0?Math.random()<0.85:Math.random()<0.6;
   x.pieces=shuffle([...failles.filter(f=>f.indice&&!(diff===3&&Math.random()<0.4)).map(f=>({txt:f.indice(x),faille:f.id})),...leurres.map(l=>({...l,faille:null}))]);
+  const okF=f=>(!f.fem||fem)&&(!f.cond||f.cond(x));
   const qF=failles.map(f=>({q:f.question,r:f.reponse(x),type:'faille',id:f.id}));
-  const oF=sample(FAILLES.filter(f=>!failles.includes(f)&&(!f.fem||fem)&&(!f.cond||f.cond(x))),3).map(f=>({q:f.question,r:NEUTRES[f.id]||"Je ne sais pas.",type:'vide',id:f.id}));
+  const oF=sample(FAILLES.filter(f=>!failles.includes(f)&&okF(f)),3).map(f=>({q:f.question,r:NEUTRES[f.id]||"Je ne sais pas.",type:'vide',id:f.id}));
   const qA=x.att.map(a=>({q:a.question,r:a.reponse,type:'att',id:a.id}));
   const oA=sample(ATTENUANTES.filter(a=>!x.att.includes(a)),1).map(a=>({q:a.question,r:a.non,type:'vide',id:a.id}));
   const qN=sample(QUESTIONS_NEUTRES,1).map(n=>({q:n.question,r:n.reponse,type:'neutre'}));
   x.questions=shuffle([...qF,...oF,...qA,...oA,...qN]);
-  Object.assign(x,{phase:0,score:0,max:0,log:[],asked:[],found:new Set(),revealed:new Set(),debWin:new Set(),plea:null,debIdx:0,debats:null,plaidoirie:''});
+  const aF=failles.map(f=>({q:AGENT_Q[f.id].q,r:AGENT_Q[f.id].r(x),type:'faille',id:f.id}));
+  const aO=sample(FAILLES.filter(f=>!failles.includes(f)&&okF(f)),3).map(f=>({q:AGENT_Q[f.id].q,r:AGENT_Q[f.id].non,type:'vide',id:f.id}));
+  const aN=sample(AGENT_NEUTRES,1).map(n=>({...n,type:'neutre'}));
+  x.agentQs=shuffle([...aF,...aO,...aN]);
+  x.phases=mode==='trib'?PH_TRIB:PH_POSTE;
+  Object.assign(x,{phase:0,score:0,max:0,log:[],asked:[],agentAsked:[],found:new Set(),revealed:new Set(),agentAdmit:new Set(),debWin:new Set(),plea:null,debIdx:0,debats:null,plaidoirie:''});
   return x;
 }
 const addScore=(p,m)=>{SIM.score+=p;SIM.max+=m};
-const simHeader=()=>`<div class="steps">${PHASES.map((p,i)=>`<span class="${i===SIM.phase?'on':i<SIM.phase?'done':''}">${i+1}. ${p}</span>`).join('')}</div>`;
-const chargesHTML=()=>`<div style="overflow:auto"><table><tr><th>Article</th><th>Infraction</th><th>Classe</th><th>Amende</th><th>Détention</th></tr>${SIM.charges.map(c=>`<tr><td>${livretRef(c)}</td><td><b>${esc(c.titre)}</b>${c.zone?` <span class="tag">${esc(c.zone)}</span>`:''}</td><td class="small">${esc(c.classe)}</td><td>${esc(c.amendeTxt)}</td><td>${c.min?c.min+' min':'—'}</td></tr>`)
-.join('')}</table></div>`;
+const simHeader=()=>`<div class="steps">${SIM.phases.map((p,i)=>`<span class="${i===SIM.phase?'on':i<SIM.phase?'done':''}">${i+1}. ${p[1]}</span>`).join('')}</div>`;
+const chargesHTML=()=>`<div style="overflow:auto"><table><tr><th>Article</th><th>Infraction</th><th>Classe</th><th>Amende</th><th>Détention</th></tr>${SIM.charges.map(c=>`<tr><td>${livretRef(c)}</td><td><b>${esc(c.titre)}</b>${c.zone?` <span class="tag">${esc(c.zone)}</span>`:''}${c.tribunal?' <span class="tag red">Tribunal</span>':''}</td><td class="small">${esc(c.classe)}</td><td>${esc(c.amendeTxt)}</td><td>${c.min?c.min+' min':'—'}</td></tr>`).join('')}</table></div>`;
 const known=f=>SIM.found.has(f.id)||SIM.revealed.has(f.id);
-function simRender(){[phaseDossier,phaseEntretien,phasePlea,phaseDebats,phasePlaidoirie,phaseVerdict][SIM.phase]();window.scrollTo(0,0)}
+/* Au poste, on s'adresse au Procureur ; au tribunal, au juge */
+const addr=t=>SIM&&SIM.mode==='poste'?String(t).replace(/Votre Honneur/g,SIM.procAddr):t;
+function goPhase(k){SIM.phase=SIM.phases.findIndex(p=>p[0]===k);simRender()}
+function nextPhase(){SIM.phase++;simRender()}
+function simRender(){({dossier:phaseDossier,entretien:phaseEntretien,agents:phaseAgents,plea:phasePlea,debats:phaseDebats,plaidoirie:phasePlaidoirie,verdict:phaseVerdict})[SIM.phases[SIM.phase][0]]();window.scrollTo(0,0)}
 
 function phaseDossier(){
   const s=SIM;
   $app.innerHTML=`${simHeader()}
   <div class="card"><h2>Ministère public c/ ${esc(s.client.nom)}</h2>
-    <p class="muted small">${esc(s.juge)} · Accusation : ${esc(s.proc)} · Agent interpellateur : ${esc(s.agent)}</p>
-    <h3>Chefs d'accusation</h3>${chargesHTML()}
-    <h3 style="margin-top:14px">Résumé des faits</h3><p>${esc(faitsPour(s.charges[0],s))} ${s.client.nom.split(' ')[0]}, ${s.client.age} ans, est poursuivi(e) pour ${s.charges.map(c=>esc(c.titre.toLowerCase())).join(' et ')}.</p>
+    <p class="muted small">${s.mode==='trib'?`Affaire réservée au tribunal (${esc(s.juge)}). Passage préalable en comparution au poste.`:'Comparution au poste'} · Poste de ${esc(s.poste)} · ${esc(s.proc)} · Agents interpellateurs : ${esc(s.agent)} et ${esc(s.agent2)}</p>
+    <h3>Chefs retenus par les agents</h3>${chargesHTML()}
+    <h3 style="margin-top:14px">Résumé du rapport</h3><p>${esc(faitsPour(s.charges[0],s))} ${s.client.nom.split(' ')[0]}, ${s.client.age} ans, est poursuivi(e) pour ${s.charges.map(c=>esc(c.titre.toLowerCase())).join(' et ')}.</p>
   </div>
   <div class="card"><h3>Pièces de procédure</h3>
     <p class="muted small">Coche chaque élément qui constitue <b>une irrégularité exploitable</b> par la défense. Un acte régulier coché par erreur te fait perdre des points.</p>
@@ -522,143 +564,199 @@ function phaseDossier(){
     });
     const none=!s.pieces.some(p=>p.faille);if(none){max=2;pts=wrong?0:2}pts=Math.max(0,pts);addScore(pts,max);
     s.log.push(`Dossier : ${pts}/${max}.`);
-    document.getElementById('fb').innerHTML=`<div class="fb ${pts>=max?'ok':pts>0?'mid':'ko'}"><b>${pts}/${max} pts.</b> ${none?'Aucune irrégularité visible dans les pièces cette fois. ':''}Sous chaque pièce : la règle applicable (clique sur l'article pour le lire).</div>
-      ${s.failles.some(f=>!f.indice||!s.pieces.some(p=>p.faille===f.id))?`<p class="muted small">💡 Certaines failles ne se voient pas dans le dossier : seul ton client peut te les révéler.</p>`:''}
+    document.getElementById('fb').innerHTML=`<div class="fb ${pts>=max?'ok':pts>0?'mid':'ko'}"><b>${pts}/${max} pts.</b> ${none?'Aucune irrégularité visible dans les pièces cette fois. ':''}Sous chaque pièce figure la règle qui s'applique (clique sur l'article pour le lire).</div>
+      ${s.failles.some(f=>!s.pieces.some(p=>p.faille===f.id))?`<p class="muted small">💡 Certaines failles ne se voient pas dans le dossier : ton client ou les agents peuvent te les révéler.</p>`:''}
       <button class="btn" id="n">Aller voir le client →</button>`;
-    this.remove();document.getElementById('n').onclick=()=>{s.phase=1;simRender()};
+    this.remove();document.getElementById('n').onclick=nextPhase;
   };
 }
 function phaseEntretien(){
   const s=SIM,LIMIT=4,left=LIMIT-s.asked.length;
   $app.innerHTML=`${simHeader()}
   <div class="card"><h2>Entretien avec ${esc(s.client.nom)}</h2>
-    <p class="muted">Tu peux t'entretenir seul avec ton client 15 minutes au maximum (${ref('C.P.P.','4303')}) : tu as le temps de poser <b>${LIMIT} questions</b>. Il en reste <b>${left}</b>.</p>
+    <p class="muted">Cellule du poste de ${esc(s.poste)}. Tu peux t'entretenir seul avec ton client 15 minutes au maximum (${ref('C.P.P.','4303')}) : tu as le temps de poser <b>${LIMIT} questions</b>. Il en reste <b>${left}</b>.</p>
     <div class="speech client"><b>${esc(s.client.nom)} :</b> Vous êtes mon avocat ? Bon… qu'est-ce que vous voulez savoir ?</div>
     ${s.asked.map(i=>{const q=s.questions[i];return `<div class="speech"><b>Toi :</b> ${esc(q.q)}</div><div class="speech client"><b>${esc(s.client.nom.split(' ')[0])} :</b> ${esc(q.r)}</div>`}).join('')}
   </div>
   <div class="card">${left>0?`<h3>Poser une question</h3>${s.questions.map((q,i)=>s.asked.includes(i)?'':`<button class="choice" data-q="${i}">${esc(q.q)}</button>`).join('')}`:''}
-    <div class="row" style="margin-top:10px"><button class="btn ${left>0?'ghost':''}" id="n">${left>0?"Terminer l'entretien":'Entrer en salle d\'audience →'}</button></div></div>`;
+    <div class="row" style="margin-top:10px"><button class="btn ${left>0?'ghost':''}" id="n">${left>0?"Terminer l'entretien":'Rejoindre la salle de comparution →'}</button></div></div>`;
   document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const i=+b.dataset.q;s.asked.push(i);const q=s.questions[i];if(q.type==='faille'||q.type==='att')s.revealed.add(q.id);phaseEntretien()});
   document.getElementById('n').onclick=()=>{
     const useful=s.failles.filter(f=>!s.found.has(f.id)).length+s.att.length,cap=Math.min(LIMIT,useful);
     const got=s.asked.filter(i=>['faille','att'].includes(s.questions[i].type)&&!s.found.has(s.questions[i].id)).length;
-    addScore(Math.min(got,cap)*2,cap*2);s.log.push(`Entretien : ${got} information(s) utile(s) sur ${cap} possible(s).`);s.phase=2;simRender();
+    addScore(Math.min(got,cap)*2,cap*2);s.log.push(`Entretien client : ${got} information(s) utile(s) sur ${cap} possible(s).`);nextPhase();
+  };
+}
+const de=t=>(/^[aeiouyhéèêàâî]/i.test(t)?"d'":'de ')+t;
+function faitsAgent(c,x){
+  const num=parseInt(c.num),fam=c.code==='C.P.'?Math.floor(num/100):0,t=c.titre.toLowerCase();
+  if(/^braquage/.test(t))return `Nous avons été appelés pour un ${t}. À notre arrivée, l'individu quittait les lieux ; nous l'avons pris en charge à proximité.`;
+  if(fam>=41&&fam<=45)return `Nous avons été appelés pour des faits ${de(t)}. Sur place, la victime et un témoin nous ont désigné l'individu.`;
+  if(fam===51)return `Nous avons été appelés pour des faits ${de(t)}. L'individu correspondait au signalement et se trouvait à proximité.`;
+  if(fam===61)return `Lors de notre intervention, nous avons constaté des faits ${de(t)}.`;
+  if(fam>=71&&fam<=75)return `Au cours de notre intervention, l'individu s'est rendu coupable ${de(t)}.`;
+  if(fam===81)return `Lors de notre intervention, nous avons constaté des faits ${de(t)}.`;
+  if(fam>=91&&fam<=93)return `Suite à un signalement, nous avons relevé des faits ${de(t)}.`;
+  if(fam>=101&&fam<=103)return `Nous avons intercepté le véhicule de l'individu pour des faits ${de(t)}.`;
+  return `Nous avons constaté des faits ${de(t)}.`;
+}
+function versionAgents(s){
+  const spins=s.failles.map(f=>AGENT_Q[f.id].spin);
+  return `Le ${['lundi','mardi','mercredi','jeudi','vendredi','samedi'][s.t0%6]} vers ${hm(s.t0-15)}, mon binôme, l'${s.agent2}, et moi-même sommes intervenus à ${s.lieu}. ${faitsAgent(s.charges[0],s)} Nous avons procédé à l'interpellation à ${hm(s.t0)}, puis à son placement en garde à vue au poste de ${s.poste}. ${spins.join(' ')} Nous maintenons l'ensemble des chefs : ${s.charges.map(c=>c.art+' ('+c.titre.toLowerCase()+')').join(' et ')}.`;
+}
+function phaseAgents(){
+  const s=SIM,LIMIT=3,left=LIMIT-s.agentAsked.length;
+  $app.innerHTML=`${simHeader()}
+  <div class="card"><h2>Comparution au poste de ${esc(s.poste)}</h2>
+    <p class="muted small">Présents : ${esc(s.proc)} · ${esc(s.agent)} et ${esc(s.agent2)} (agents interpellateurs) · ${esc(s.client.nom)} · toi, avocat de la défense.</p>
+    <div class="speech proc"><b>${esc(s.proc)} :</b> Nous sommes réunis pour la comparution de ${esc(s.client.nom)}, poursuivi(e) pour ${s.charges.map(c=>esc(c.titre.toLowerCase())).join(' et ')}. Officier, exposez-nous votre version des faits.</div>
+    <div class="speech proc"><b>${esc(s.agent)} :</b> ${esc(versionAgents(s))}</div>
+    <div class="speech proc"><b>${esc(s.proc)} :</b> Merci, officier. Maître, vous pouvez interroger les agents.</div>
+    ${s.agentAsked.map(i=>{const q=s.agentQs[i];return `<div class="speech"><b>Toi :</b> ${esc(q.q)}</div><div class="speech proc"><b>${esc(s.agent)} :</b> ${esc(q.r)}</div>`}).join('')}
+  </div>
+  <div class="card" id="zone">${left>0?`<h3>Interroger les agents <span class="muted small">(${left} question${left>1?'s':''} restante${left>1?'s':''})</span></h3><p class="muted small">Le but : faire reconnaître par les agents une irrégularité ou un fait favorable à ton client. Une question sur un acte régulier ne t'apporte rien.</p>${s.agentQs.map((q,i)=>s.agentAsked.includes(i)?'':`<button class="choice" data-a="${i}">${esc(q.q)}</button>`).join('')}`:''}
+    <div class="row" style="margin-top:10px"><button class="btn ${left>0?'ghost':''}" id="n">${left>0?"Je n'ai plus de questions":'Continuer →'}</button></div></div>`;
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const i=+b.dataset.a;s.agentAsked.push(i);const q=s.agentQs[i];if(q.type==='faille'){s.revealed.add(q.id);s.agentAdmit.add(q.id)}phaseAgents()});
+  document.getElementById('n').onclick=()=>{
+    const cap=Math.min(LIMIT,s.failles.length),got=s.agentAsked.filter(i=>s.agentQs[i].type==='faille').length;
+    if(cap){addScore(Math.min(got,cap)*2,cap*2)}
+    s.log.push(`Interrogatoire des agents : ${got} aveu(x) obtenu(s)${cap?' sur '+cap+' possible(s)':''}.`);
+    if(s.mode==='trib'){
+      document.getElementById('zone').innerHTML=`<div class="speech proc"><b>${esc(s.proc)} :</b> Au vu de la nature des faits, cette affaire relève du tribunal. Je ne peux pas statuer moi-même : je transmets le dossier d'accusation au juge, qui organisera une audience contradictoire (${ref('C.P.P.','4204')}).</div>
+       <p class="muted small">Tout ce que tu as obtenu des agents pourra être utilisé à l'audience.</p><button class="btn" id="n2">Audience au tribunal →</button>`;
+      document.getElementById('n2').onclick=nextPhase;
+    } else nextPhase();
   };
 }
 function phasePlea(){
   const s=SIM,nom=calcPeine(s.charges),kn=s.failles.filter(known),attK=s.att.filter(a=>s.revealed.has(a.id));
   $app.innerHTML=`${simHeader()}
   <div class="card"><h2>Proposition du Procureur</h2>
-    <div class="speech proc"><b>${esc(s.proc)} :</b> Maître, je vous propose un plaider coupable (${ref('C.P.P.','4202')}) à la peine nominale : <b>${peineTxt(nom)}</b>${s.charges.length>1?` (amendes cumulées, détention la plus longue, ${ref('C.P.','3305')})`:''}. À défaut d'accord, je saisis le juge.</div>
+    <div class="speech proc"><b>${esc(s.proc)} :</b> J'ai entendu les agents. Maître, je vous propose un plaider coupable (${ref('C.P.P.','4202')}) à la peine nominale : <b>${peineTxt(nom)}</b>${s.charges.length>1?` (amendes cumulées, détention la plus longue : ${ref('C.P.','3305')})`:''}. À défaut d'accord, je peux prononcer la peine moi-même (${ref('C.P.P.','4203')}) ou renvoyer l'affaire devant le juge (${ref('C.P.P.','4204')}).</div>
     <div id="opts">
       <button class="choice" data-p="a">Accepter le plaider coupable à la peine nominale.</button>
-      <button class="choice" data-p="b">Négocier : reconnaître les faits, mais demander une peine réduite en invoquant les circonstances atténuantes (${'C.P. art. 3303'}).</button>
-      <button class="choice" data-p="c">Refuser et contester devant le juge : mon client plaide non coupable.</button>
+      <button class="choice" data-p="b">Négocier : reconnaître les faits mais demander une peine réduite au titre des circonstances atténuantes (C.P. art. 3303).</button>
+      <button class="choice" data-p="c">Demander l'abandon des poursuites (ou des chefs concernés) pour vice de procédure.</button>
+      <button class="choice" data-p="d">Refuser, contester les faits et demander que l'affaire soit jugée par le juge.</button>
     </div><div id="fb"></div></div>
   <div class="card small muted">Ce que tu sais : ${kn.length?kn.map(f=>esc(f.nom)).join(' · '):'aucune irrégularité identifiée'}${attK.length?' · atténuantes : '+attK.map(a=>esc(a.nom)).join(', '):''}.</div>`;
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
-    const p=b.dataset.p;s.plea=p;let best,msg;
-    if(kn.length){best='c';msg="Tu as des moyens de défense (vice de procédure ou défense au fond) : on ne reconnaît pas les faits, on conteste devant le juge."}
-    else if(!s.coupable){best='c';msg="Ton client conteste et rien ne t'indique qu'il ment : la charge de la preuve pèse sur l'accusation (C.P.P. 1103)."}
-    else{best='b';msg=`Dossier solide et aucune faille identifiée : on négocie la peine. La peine nominale peut être réduite en fonction des circonstances atténuantes (C.P. 3301, 3303).${attK.length?'':" Tu n'en as découvert aucune : pense à interroger ton client sur sa personnalité."}`}
-    const pts=p===best?3:(p==='b'&&best==='c')?1:(p==='a'&&best==='b')?1:0;addScore(pts,3);
+    const p=b.dataset.p;s.plea=p;
+    const procK=kn.filter(f=>!FOND.includes(f.id)),fondK=kn.filter(f=>FOND.includes(f.id));
+    let best,msg;
+    if(procK.length){best='c';msg=`Tu as un vice de procédure (${procK.map(f=>f.nom.toLowerCase()).join(', ')}) : demande au Procureur d'abandonner les poursuites.`}
+    else if(fondK.length){best='d';msg="Tu as une défense sur le fond (doute, légitime défense, alibi) : on conteste les faits."}
+    else if(!s.coupable){best='d';msg="Ton client conteste et rien ne t'indique qu'il ment : la charge de la preuve pèse sur l'accusation (C.P.P. 1103)."}
+    else{best='b';msg=`Dossier solide et aucune faille identifiée : on négocie la peine. La peine nominale peut être réduite grâce aux circonstances atténuantes (C.P. 3301, 3303).${attK.length?'':" Tu n'en as découvert aucune : pense à interroger ton client sur sa personnalité."}`}
+    const partial={c:'d',d:'c',b:'a'};
+    const pts=p===best?3:partial[best]===p?1:0;addScore(pts,3);
     document.querySelectorAll('[data-p]').forEach(z=>{z.disabled=true;if(z.dataset.p===best)z.classList.add('best');else if(z===b)z.classList.add(pts?'okc':'wrong')});
-    s.log.push(`Proposition : ${({a:'acceptée',b:'négociation',c:'contestation'})[p]} (${pts}/3).`);
-    document.getElementById('fb').innerHTML=`<div class="fb ${pts===3?'ok':pts?'mid':'ko'}"><b>${pts}/3.</b> ${msg}</div><button class="btn" id="n">${p==='a'?'Voir la décision →':'Audience →'}</button>`;
-    document.getElementById('n').onclick=()=>{s.phase=p==='a'?5:3;simRender()};
+    s.log.push(`Proposition : ${({a:'acceptée',b:'négociation',c:'abandon des poursuites demandé',d:'contestation'})[p]} (${pts}/3).`);
+    document.getElementById('fb').innerHTML=`<div class="fb ${pts===3?'ok':pts?'mid':'ko'}"><b>${pts}/3.</b> ${msg}</div><button class="btn" id="n">${p==='a'?'Voir la décision →':'Échanges avec le Procureur →'}</button>`;
+    document.getElementById('n').onclick=()=>p==='a'?goPhase('verdict'):nextPhase();
   });
 }
 function buildDebats(){
   const s=SIM;
-  const fr=s.failles.map(f=>({proc:f.proc,best:f.best(s),ok:f.ok,bad:f.bad,fb:`Moyen : ${f.nom}.`+(known(f)?'':" Tu ne pouvais le savoir qu'en lisant bien le dossier ou en posant la bonne question à ton client."),refs:f.refs,faille:f.id}));
+  const fr=s.failles.map(f=>({proc:f.proc,best:f.best(s),ok:f.ok,bad:f.bad,fb:`Moyen : ${f.nom}.`+(known(f)?'':" Tu ne pouvais le savoir qu'en lisant bien le dossier ou en posant la bonne question à ton client ou aux agents."),refs:f.refs,faille:f.id}));
   const g=shuffle(PROC_GEN.filter(p=>!p.cond||p.cond(s)));
   if(s.plea==='b'){const peine=g.filter(p=>['recidive','cumul','double'].includes(p.id));return shuffle([...peine,...fr]).slice(0,3)}
   return shuffle([...fr.slice(0,2),...g.slice(0,Math.max(1,3-Math.min(2,fr.length)))]).slice(0,3);
 }
 function phaseDebats(){
-  const s=SIM;if(!s.debats)s.debats=buildDebats();const r=s.debats[s.debIdx];if(!r){s.phase=4;return simRender()}
+  const s=SIM;if(!s.debats)s.debats=buildDebats();const r=s.debats[s.debIdx];if(!r)return nextPhase();
   const val=v=>typeof v==='function'?v(s):v;
-  const opts=shuffle([{t:val(r.best),k:'best'},{t:r.ok,k:'ok'},...r.bad.map(t=>({t,k:'bad'}))]);
+  const poste=s.mode==='poste';
+  const opts=shuffle([{t:addr(val(r.best)),k:'best'},{t:addr(r.ok),k:'ok'},...r.bad.map(t=>({t:addr(t),k:'bad'}))]);
+  const speaker=poste&&r.faille?s.agent:s.proc;
+  const intro=s.debIdx>0?'':poste
+    ?`<div class="speech proc"><b>${esc(s.proc)} :</b> Maître, je vous écoute. Officier, vous pourrez répondre aux arguments de la défense.</div>`
+    :`<div class="speech"><b>${esc(s.juge)} :</b> L'audience est ouverte. Rappel des faits : ${esc(s.client.nom)} est poursuivi(e) pour ${s.charges.map(c=>esc(c.titre.toLowerCase())).join(' et ')}. L'accusé a eu la parole ; nous passons aux débats. Monsieur le Procureur ?</div>`;
+  const arb=poste?(speaker===s.proc?'':`<div class="speech proc"><b>${esc(s.proc)} :</b> Maître, votre réponse ?</div>`):`<div class="speech"><b>${esc(s.juge)} :</b> Maître, la défense souhaite-t-elle répondre ?</div>`;
   $app.innerHTML=`${simHeader()}
-  <div class="card"><h2>${s.plea==='b'?'Négociation sur la peine':'Débats'} <span class="muted small">— échange ${s.debIdx+1}/${s.debats.length}</span></h2>
-    ${s.debIdx===0?`<div class="speech"><b>${esc(s.juge)} :</b> L'audience est ouverte. Rappel des faits : ${esc(s.client.nom)} est poursuivi(e) pour ${s.charges.map(c=>esc(c.titre.toLowerCase())).join(' et ')}. Monsieur le Procureur, vous avez la parole.</div>`:''}
-    <div class="speech proc"><b>${esc(s.proc)} :</b> ${esc(val(r.proc))}</div>
-    <div class="speech"><b>${esc(s.juge)} :</b> Maître, la défense souhaite-t-elle répondre ?</div>
+  <div class="card"><h2>${poste?(s.plea==='b'?'Négociation avec le Procureur':'Échanges devant le Procureur'):'Audience au tribunal'} <span class="muted small">— échange ${s.debIdx+1}/${s.debats.length}</span></h2>
+    ${intro}<div class="speech proc"><b>${esc(speaker)} :</b> ${esc(val(r.proc))}${poste&&speaker===s.proc?' Maître ?':''}</div>${arb}
     <div id="opts">${opts.map(o=>`<button class="choice" data-k="${o.k}">${esc(o.t)}</button>`).join('')}</div><div id="fb"></div></div>`;
   document.querySelectorAll('#opts .choice').forEach(b=>b.onclick=()=>{
     const k=b.dataset.k,pts=k==='best'?3:k==='ok'?1:0;addScore(pts,3);
     if(r.faille&&k==='best'){s.revealed.add(r.faille);s.debWin.add(r.faille)}
     document.querySelectorAll('#opts .choice').forEach(z=>{z.disabled=true;if(z.dataset.k==='best')z.classList.add('best');else if(z===b)z.classList.add(k==='ok'?'okc':'wrong')});
     s.log.push(`Échange ${s.debIdx+1} : ${pts}/3.`);
-    document.getElementById('fb').innerHTML=`<div class="fb ${pts===3?'ok':pts?'mid':'ko'}"><b>${pts}/3.</b> ${esc(r.fb)} <br><span class="small">Textes : ${refs(r.refs)}</span></div><button class="btn" id="n">${s.debIdx+1<s.debats.length?'Échange suivant →':'Passer à la plaidoirie →'}</button>`;
+    const admit=r.faille&&s.agentAdmit.has(r.faille)?' <b>Bonus :</b> l\'agent l\'a reconnu devant le Procureur, ton argument est imparable.':'';
+    document.getElementById('fb').innerHTML=`<div class="fb ${pts===3?'ok':pts?'mid':'ko'}"><b>${pts}/3.</b> ${esc(r.fb)}${k==='best'?admit:''}<br><span class="small">Textes : ${refs(r.refs)}</span></div><button class="btn" id="n">${s.debIdx+1<s.debats.length?'Échange suivant →':'Passer à la plaidoirie →'}</button>`;
     document.getElementById('n').onclick=()=>{s.debIdx++;phaseDebats();window.scrollTo(0,0)};
   });
 }
 function phasePlaidoirie(){
-  const s=SIM,nom=calcPeine(s.charges);
+  const s=SIM,nom=calcPeine(s.charges),poste=s.mode==='poste',who=poste?s.procAddr:'Votre Honneur';
   $app.innerHTML=`${simHeader()}
-  <div class="card"><h2>Plaidoirie</h2>
-    <div class="speech proc"><b>${esc(s.proc)} (réquisitoire) :</b> Je requiers ${peineTxt(nom)} à l'encontre de ${esc(s.client.nom)}.</div>
-    <div class="speech"><b>${esc(s.juge)} :</b> Maître, la parole est à la défense.</div>
-    <p class="muted small">Rédige ce que tu dirais à l'audience (60 à 250 mots conseillés). Ta plaidoirie est vérifiée sur ces points : tu t'adresses au juge, tu cites l'article poursuivi et les articles de procédure, tu soulèves les irrégularités, tu invoques les circonstances atténuantes, ta demande est claire et ton ton reste professionnel.</p>
-    <textarea id="plaid" placeholder="Votre Honneur, …">${esc(s.plaidoirie)}</textarea>
-    <div class="row" style="margin-top:8px;justify-content:space-between"><span class="muted small" id="wc"></span><button class="btn" id="val">Plaider</button></div></div>
+  <div class="card"><h2>${poste?'Observations finales de la défense':'Plaidoirie'}</h2>
+    ${poste?`<div class="speech proc"><b>${esc(s.agent)} :</b> Nous maintenons notre version et l'ensemble des chefs.</div><div class="speech proc"><b>${esc(s.proc)} :</b> Maître, vos observations finales avant que je ne prenne ma décision. À défaut, je retiens ${peineTxt(nom)}.</div>`
+    :`<div class="speech proc"><b>${esc(s.proc)} (réquisitoire) :</b> Je requiers ${peineTxt(nom)} à l'encontre de ${esc(s.client.nom)}.</div><div class="speech"><b>${esc(s.juge)} :</b> Maître, la parole est à la défense.</div>`}
+    <p class="muted small">Rédige ce que tu dirais (60 à 250 mots conseillés). Points vérifiés : tu t'adresses à ${esc(who)}, tu cites l'article poursuivi et les articles de procédure, tu soulèves les irrégularités (et les aveux des agents), tu invoques les circonstances atténuantes, ta demande est claire et ton ton reste professionnel.</p>
+    <textarea id="plaid" placeholder="${esc(who)}, …">${esc(s.plaidoirie)}</textarea>
+    <div class="row" style="margin-top:8px;justify-content:space-between"><span class="muted small" id="wc"></span><button class="btn" id="val">${poste?'Présenter mes observations':'Plaider'}</button></div></div>
   <details class="card"><summary>Structure conseillée</summary><ol class="muted small">
-    <li>S'adresser au juge et se présenter (« Votre Honneur, Maître …, commis d'office pour la défense de … »)</li>
+    <li>S'adresser à ${esc(who)} et se présenter (« ${esc(who)}, Maître …, commis d'office pour la défense de … »)</li>
     <li>Rappeler la charge et l'article visé (ex. ${esc(s.charges[0].art)})</li>
-    <li>La forme : irrégularités de procédure avec l'article (C.P.P. 3101, 3102, 2302…) → irrecevabilité, nullité</li>
+    <li>La forme : les irrégularités, avec l'article (C.P.P. 3101, 3102, 2302…) et ce que les agents ont reconnu → irrecevabilité, abandon des poursuites</li>
     <li>Le fond : doute raisonnable (C.P.P. 1103), légitime défense, alibi</li>
     <li>À titre subsidiaire : circonstances atténuantes (C.P. 3303), proportionnalité (3201), cumul (3305)</li>
-    <li>Demande précise : relaxe, sinon peine réduite, probation ou TIG (C.P. 3401-3402)</li>
-    <li>Remercier la cour</li></ol></details>`;
+    <li>Demande précise : ${poste?'classement sans suite, sinon':'relaxe, sinon'} peine réduite, probation ou TIG (C.P. 3401-3402)</li>
+    <li>Remercier</li></ol></details>`;
   const ta=document.getElementById('plaid'),wc=document.getElementById('wc');
   const upd=()=>{const n=ta.value.trim().split(/\s+/).filter(Boolean).length;wc.textContent=n+' mot'+(n>1?'s':'');s.plaidoirie=ta.value};ta.oninput=upd;upd();
-  document.getElementById('val').onclick=()=>{if(ta.value.trim().split(/\s+/).length<15){toast('Développe un peu plus ta plaidoirie.');return}s.analyse=analyser(ta.value);addScore(s.analyse.pts,s.analyse.max);s.phase=5;simRender()};
+  document.getElementById('val').onclick=()=>{if(ta.value.trim().split(/\s+/).length<15){toast('Développe un peu plus.');return}s.analyse=analyser(ta.value);addScore(s.analyse.pts,s.analyse.max);nextPhase()};
 }
 function analyser(txt){
   const s=SIM,t=norm(txt),items=[];let pts=0,max=0;
   const add=(label,ok,w=1,hint='')=>{items.push({label,ok,hint});max+=w;if(ok)pts+=w;return ok};
   const words=txt.trim().split(/\s+/).length;
-  add("S'adresse au juge (Votre Honneur, Monsieur/Madame le Juge…)",/votre honneur|monsieur le (juge|president)|madame (la|le) (juge|presidente?)|la cour/.test(t));
+  const addrOk=s.mode==='poste'?/procureur|procureure/.test(t):/votre honneur|monsieur le (juge|president)|madame (la|le) (juge|presidente?)|la cour/.test(t);
+  add(s.mode==='poste'?"S'adresse au Procureur (Monsieur/Madame le Procureur)":"S'adresse au juge (Votre Honneur…)",addrOk,1,s.mode==='poste'?"Au poste, ce n'est pas un juge : on dit « Monsieur le Procureur » ou « Madame la Procureure ».":'');
   add("Nomme le client",norm(s.client.nom).split(' ').some(p=>p.length>2&&t.includes(p))||/mon client|ma cliente/.test(t));
   add("Cite l'article ou l'infraction poursuivie",s.charges.some(c=>t.includes(c.num.replace(/\.$/,''))||t.includes(norm(c.titre))),1,`Ex. : « ${s.charges[0].art} (${s.charges[0].titre.toLowerCase()}) »`);
   s.failles.forEach(f=>add(`Soulève : ${f.nom}`,f.mots.some(m=>t.includes(norm(m))),2,known(f)?"Tu connaissais ce moyen : il fallait l'exploiter.":'Moyen non découvert pendant la procédure.'));
   const nums=[...new Set(s.failles.flatMap(f=>f.refs.map(r=>r[1])))];
   if(nums.length)add("Appuie les irrégularités sur les articles de loi",nums.some(n=>t.includes(n)),1,'Ex. : '+nums.slice(0,3).map(n=>'art. '+n).join(', '));
+  if(s.agentAdmit.size)add("Rappelle ce que les agents ont reconnu",/(agent|officier|sergent|adjoint|lieutenant).{0,80}(reconnu|admis|avoue|declare|dit|confirme)|(reconnu|admis|avoue|confirme).{0,60}(agent|officier)/.test(t),1,"Ex. : « l'officier a lui-même reconnu que… »");
   const attK=s.att.filter(a=>s.revealed.has(a.id));
   attK.forEach(a=>add(`Invoque : ${a.nom}`,a.mots.some(m=>t.includes(norm(m))),1,'Circonstance atténuante du C.P. art. 3303'));
   if(!s.failles.length)add("Plaide la proportionnalité ou la personnalité",/proportion|personnalite|clemence|indulgence|3201|3303|attenuant|reinsertion|probation/.test(t));
-  add("Formule une demande claire (relaxe, irrecevabilité, peine réduite, probation…)",/relax|acquitt|nullite|irrecevab|clemence|reduction|reduite|probation|travaux d'interet|tig|minimum|indulgence|dispense/.test(t),2);
-  add("Conclut et remercie la cour",/merci|remercie/.test(t));
+  add("Formule une demande claire (classement, relaxe, irrecevabilité, peine réduite…)",/relax|acquitt|nullite|irrecevab|classement|sans suite|abandon|clemence|reduction|reduite|probation|travaux d'interet|tig|minimum|indulgence|dispense/.test(t),2);
+  add("Conclut et remercie",/merci|remercie/.test(t));
   add("Longueur adaptée (60–250 mots)",words>=60&&words<=250,1,`${words} mots.`);
   add("Ton professionnel (aucune familiarité)",!/\b(wesh|mec|frere|grave|ptdr|mdr|osef|tkt|wsh|genre|keuf|flic)s?\b|putain|merde/.test(t),1,'Évite « flic », « mec »… Dis plutôt « les agents », « mon client ».');
   return{items,pts,max,words};
 }
 function phaseVerdict(){
-  const s=SIM,pct=Math.round(100*s.score/Math.max(1,s.max)),nom=calcPeine(s.charges);
+  const s=SIM,pct=Math.round(100*s.score/Math.max(1,s.max)),nom=calcPeine(s.charges),poste=s.mode==='poste';
   const exploited=s.failles.filter(f=>s.debWin.has(f.id)||(s.analyse&&s.analyse.items.some(i=>i.ok&&i.label==='Soulève : '+f.nom)));
   const red=(k1,k2)=>({min:Math.round(nom.min*k1),amende:Math.round(nom.amende*k2),autres:nom.autres});
   let verdict,cls;
-  if(s.plea==='a'){verdict=`<b>Plaider coupable homologué</b> : ${peineTxt(nom)} (peine nominale).${s.failles.length?" La procédure comportait pourtant des irrégularités : ton client aurait pu être relaxé.":''}`;cls=s.failles.length||!s.coupable?'ko':'mid'}
-  else if(exploited.length&&pct>=55){verdict=`<b>Relaxe.</b> Le tribunal retient : ${exploited.map(f=>esc(f.nom.toLowerCase())).join(', ')}. ${esc(s.client.nom)} est libre.`;cls='ok'}
-  else if(pct>=80){verdict=`<b>Coupable, peine fortement réduite</b> : ${peineTxt(red(.4,.5))}. Le tribunal retient les circonstances atténuantes plaidées.`;cls='ok'}
-  else if(pct>=55){verdict=`<b>Coupable</b> : ${peineTxt(red(.7,.8))}. La défense obtient une réduction partielle.`;cls='mid'}
-  else{verdict=`<b>Coupable</b> : ${peineTxt(nom)}. Le tribunal suit intégralement les réquisitions.`;cls='ko'}
+  if(s.plea==='a'){verdict=`<b>Plaider coupable accepté</b> : ${peineTxt(nom)} (peine nominale).${s.failles.length?" La procédure comportait pourtant des irrégularités : ton client aurait pu échapper aux poursuites.":''}`;cls=s.failles.length||!s.coupable?'ko':'mid'}
+  else if(exploited.length&&pct>=55){
+    const onlyFond=exploited.every(f=>FOND.includes(f.id));
+    verdict=poste?(onlyFond?`<b>Classement sans suite.</b> Faute de preuve au-delà de tout doute raisonnable (C.P.P. 1103), le Procureur renonce aux poursuites. ${esc(s.client.nom)} est libre.`:`<b>Classement sans suite.</b> Le Procureur retient : ${exploited.map(f=>esc(f.nom.toLowerCase())).join(', ')}. Les poursuites sont abandonnées et ${esc(s.client.nom)} est libre.`)
+      :`<b>Relaxe.</b> Le tribunal retient : ${exploited.map(f=>esc(f.nom.toLowerCase())).join(', ')}. ${esc(s.client.nom)} est libre.`;cls='ok'}
+  else if(pct>=80){verdict=poste?`<b>Accord de plaider coupable négocié</b> : ${peineTxt(red(.4,.5))}. Le Procureur tient compte des arguments de la défense.`:`<b>Coupable, peine fortement réduite</b> : ${peineTxt(red(.4,.5))}.`;cls='ok'}
+  else if(pct>=55){verdict=poste?`<b>Accord partiel</b> : ${peineTxt(red(.7,.8))}.`:`<b>Coupable</b> : ${peineTxt(red(.7,.8))}. La défense obtient une réduction partielle.`;cls='mid'}
+  else{verdict=poste?`<b>Prononcé unilatéral</b> (C.P.P. art. 4203) : ${peineTxt(nom)}. La défense peut faire appel de cette décision devant l'autorité compétente.`:`<b>Coupable</b> : ${peineTxt(nom)}. Le tribunal suit intégralement les réquisitions.`;cls='ko'}
   const st=STATS();if(!s.saved){st.parties++;st.total+=pct;st.best=Math.max(st.best,pct);LS.set('brp_stats',st);s.saved=true}
   $app.innerHTML=`${simHeader()}
-  <div class="card"><div class="speech"><b>${esc(s.juge)} :</b> Après en avoir délibéré, le tribunal rend sa décision.</div>
+  <div class="card"><div class="speech ${poste?'proc':''}"><b>${esc(poste?s.proc:s.juge)} :</b> ${poste?"Après avoir entendu les agents et la défense, voici ma décision.":"Après en avoir délibéré, le tribunal rend sa décision."}</div>
     <div class="fb ${cls}" style="font-size:1.05rem">${verdict}</div>
     <div class="row" style="justify-content:space-between;margin-top:12px"><span>Score global</span><span class="score" style="font-size:1.6rem">${pct}%</span></div><div class="meter"><div style="width:${pct}%"></div></div></div>
   <div class="card"><h3>Bilan</h3>
     <table><tr><th>À trouver</th><th>Textes</th><th>Toi</th></tr>
-    ${s.failles.map(f=>`<tr><td>${esc(f.nom)} <span class="muted small">${f.indice&&s.pieces.some(p=>p.faille===f.id)?'(visible au dossier)':'(entretien client)'}</span></td><td class="small">${refs(f.refs)}</td><td>${known(f)?'✅':'❌'}</td></tr>`).join('')}
+    ${s.failles.map(f=>`<tr><td>${esc(f.nom)} <span class="muted small">${s.pieces.some(p=>p.faille===f.id)?'(visible au dossier)':'(client ou agents)'}</span>${s.agentAdmit.has(f.id)?' <span class="tag green">reconnu par l\'agent</span>':''}</td><td class="small">${refs(f.refs)}</td><td>${known(f)?'✅':'❌'}</td></tr>`).join('')}
     ${s.att.map(a=>`<tr><td>Atténuante : ${esc(a.nom)}</td><td class="small">${ref('C.P.','3303')}</td><td>${s.revealed.has(a.id)?'✅':'❌'}</td></tr>`).join('')}
     ${!s.failles.length?`<tr><td colspan="3" class="muted">Aucun vice de procédure dans ce dossier : il fallait négocier ou plaider sur la peine.</td></tr>`:''}</table>
     <p class="muted small" style="margin-top:10px">${s.log.map(esc).join('<br>')}</p></div>
-  ${s.analyse?`<div class="card"><h3>Analyse de ta plaidoirie <span class="muted small">(${s.analyse.pts}/${s.analyse.max})</span></h3>
+  ${s.analyse?`<div class="card"><h3>Analyse de ${poste?'tes observations':'ta plaidoirie'} <span class="muted small">(${s.analyse.pts}/${s.analyse.max})</span></h3>
     <ul class="cklist">${s.analyse.items.map(i=>`<li class="${i.ok?'y':''}">${esc(i.label)}${!i.ok&&i.hint?` <span class="muted small">— ${esc(i.hint)}</span>`:''}</li>`).join('')}</ul>
-    ${s.failles.length?`<details><summary>Formulations modèles pour ce dossier</summary>${s.failles.map(f=>`<p class="quote">« ${esc(f.best(s))} »</p>`).join('')}</details>`:''}</div>`:''}
-  <div class="row"><button class="btn" id="again">Nouvelle comparution</button><button class="btn ghost" data-go="fiches">Revoir les fiches</button></div>`;
+    ${s.failles.length?`<details><summary>Formulations modèles pour ce dossier</summary>${s.failles.map(f=>`<p class="quote">« ${esc(addr(f.best(s)))} »</p>`).join('')}</details>`:''}</div>`:''}
+  <div class="row"><button class="btn" id="again">Nouvelle affaire</button><button class="btn ghost" data-go="fiches">Revoir les fiches</button></div>`;
   document.getElementById('again').onclick=()=>{SIM=null;renderSimIntro()};
 }
 
@@ -809,7 +907,15 @@ function renderFiches(){
     <li>Le Procureur choisit entre <b>plaider coupable</b> (négociation), <b>prononcé unilatéral</b> (la défense peut faire appel) et <b>comparution devant le juge</b> (${ref('C.P.P.','4201')} à ${ref('C.P.P.','4204','4204')}).</li>
     <li>En attendant l'audience : bracelet électronique possible, avec contrôle judiciaire si la personne est dangereuse (${ref('C.P.P.','4205')}).</li>
     <li>La défense a accès aux preuves, au nom de l'égalité des armes (${ref('C.P.P.','4302')}).</li></ul></details>
-  <details><summary>🏛️ Déroulé d'une audience</summary><ol>
+  <details open><summary>🚓 Comparution au poste (devant le Procureur)</summary>
+    <p>Pour la plupart des affaires (délits, crimes, braquages simples), il n'y a pas de juge : l'affaire est traitée <b>au poste de police devant le Procureur</b>.</p>
+    <ol><li>Le Procureur est notifié par les agents et dispose de 15 minutes pour répondre ou se présenter (${ref('C.P.P.','4204.1')}). Un avocat doit alors être appelé (${ref('C.P.P.','4105')}).</li>
+      <li>Entretien seul avec ton client, 15 minutes au maximum (${ref('C.P.P.','4303')}).</li>
+      <li>Les <b>agents qui ont procédé à l'arrestation exposent leur version des faits</b>.</li>
+      <li>L'avocat peut les interroger : heure des droits Miranda, motif du contrôle, base légale de la fouille, scellés, caméra, demande d'avocat ou de médecin…</li>
+      <li>Le Procureur choisit : plaider coupable négocié (${ref('C.P.P.','4202')}), prononcé unilatéral (${ref('C.P.P.','4203')}, la défense peut faire appel), renvoi devant le juge (${ref('C.P.P.','4204')}), ou classement sans suite.</li></ol>
+    <p class="small muted">Au poste, on dit « Monsieur le Procureur » ou « Madame la Procureure », jamais « Votre Honneur ». Les affaires notées « Tribunal » dans le livret (crimes majeurs, Pacific et Central Bank) sont transmises au juge.</p></details>
+  <details><summary>🏛️ Déroulé d'une audience au tribunal</summary><ol>
     <li>Ouverture par le juge et rappel des faits</li><li>Parole à l'accusé</li><li>Interrogatoire des témoins et experts</li><li>Contre-interrogatoire par la partie adverse</li><li>Déposition de la victime</li><li>Réquisitoire du Procureur</li><li><b>Plaidoirie de la défense</b> (tu parles en dernier)</li><li>Suspension, délibéré, décision</li></ol>
     <p class="small muted">${ref('C.P.P.','5105')}. Le juge peut requalifier les faits, ajouter ou écarter des chefs, à condition de respecter le contradictoire (${ref('C.P.P.','5103')}).</p></details>
   <details><summary>📏 Déterminer la peine</summary><ul>
