@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Barreau RP — Entraînement avocat</title>
+<meta name="description" content="Simulateur de comparutions fictives pour avocats en roleplay (GTA RP).">
+<style>
+:root{
+  --bg:#0f1420; --panel:#161d2d; --panel2:#1d2639; --line:#2a3550;
+  --text:#e7e9ef; --muted:#97a0b5; --gold:#c9a45c; --gold2:#e3c385;
+  --ok:#4caf7d; --bad:#d9534f; --warn:#e0a030; --blue:#5b8def;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:.2px;margin:.2em 0 .5em}
+h1{font-size:2rem}h2{font-size:1.5rem}h3{font-size:1.15rem}
+a{color:var(--gold2)}
+header{position:sticky;top:0;z-index:10;background:rgba(15,20,32,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar{max-width:1100px;margin:auto;display:flex;align-items:center;gap:16px;padding:10px 18px;flex-wrap:wrap}
+.logo{font-family:Georgia,serif;font-size:1.25rem;color:var(--gold2);display:flex;align-items:center;gap:8px;cursor:pointer}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;color:var(--muted);padding:8px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:.95rem}
+nav button:hover{color:var(--text);background:var(--panel)}
+nav button.active{color:var(--bg);background:var(--gold)}
+main{max-width:1100px;margin:auto;padding:24px 18px 80px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--gold);color:#1a1405;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--gold2)}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--gold)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=search],select,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:inherit;width:100%}
+textarea{min-height:160px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:-1px}
+.tag{display:inline-block;font-size:.78rem;padding:2px 8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.tag.gold{color:var(--gold2);border-color:var(--gold)}
+.law{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.law.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.law .head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.law .art{color:var(--gold2);font-weight:700;white-space:nowrap}
+.law .pen{display:flex;gap:6px;flex-wrap:wrap}
+.sticky-total{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:10px 16px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:20}
+.hero{padding:30px 24px;background:linear-gradient(135deg,#1b2338,#141a29);border:1px solid var(--line);border-radius:16px;margin-bottom:18px}
+.hero p{max-width:720px}
+.stat{font-size:1.8rem;font-family:Georgia,serif;color:var(--gold2)}
+.steps{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.steps span{font-size:.8rem;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+.steps span.on{background:var(--gold);color:#1a1405;border-color:var(--gold)}
+.steps span.done{color:var(--ok);border-color:var(--ok)}
+.dossier li{margin:6px 0}
+.check{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:9px;margin:6px 0;cursor:pointer;background:var(--panel2)}
+.check input{margin-top:4px;accent-color:var(--gold)}
+.check.good{border-color:var(--ok)} .check.badc{border-color:var(--bad)} .check.miss{border-color:var(--warn)}
+.choice{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 14px;margin:8px 0;font:inherit;cursor:pointer}
+.choice:hover:not(:disabled){border-color:var(--gold)}
+.choice.best{border-color:var(--ok);background:rgba(76,175,125,.12)}
+.choice.okc{border-color:var(--warn);background:rgba(224,160,48,.1)}
+.choice.wrong{border-color:var(--bad);background:rgba(217,83,79,.1)}
+.choice:disabled{cursor:default}
+.speech{border-left:3px solid var(--gold);padding:8px 14px;background:var(--panel2);border-radius:0 9px 9px 0;margin:10px 0}
+.speech b{color:var(--gold2)}
+.speech.client{border-color:var(--blue)} .speech.client b{color:#8fb0f5}
+.speech.proc{border-color:var(--bad)} .speech.proc b{color:#ef8a87}
+.fb{padding:10px 14px;border-radius:9px;margin:10px 0;font-size:.95rem}
+.fb.ok{background:rgba(76,175,125,.13);border:1px solid var(--ok)}
+.fb.mid{background:rgba(224,160,48,.12);border:1px solid var(--warn)}
+.fb.ko{background:rgba(217,83,79,.12);border:1px solid var(--bad)}
+.score{font-family:Georgia,serif;color:var(--gold2)}
+.meter{height:10px;border-radius:99px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.meter>div{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.cklist li{list-style:none;margin:4px 0}
+.cklist li::before{content:"✗ ";color:var(--bad)}
+.cklist li.y::before{content:"✓ ";color:var(--ok)}
+.cklist{padding-left:0}
+details{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+.quote{font-style:italic;color:#d9dce4}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{color:var(--gold2);font-weight:600}
+.hide{display:none!important}
+.toast{position:fixed;top:70px;right:16px;background:var(--panel);border:1px solid var(--gold);padding:10px 16px;border-radius:10px;z-index:50}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:20px}
+@media (max-width:640px){h1{font-size:1.6rem}.bar{gap:8px}nav button{padding:6px 9px;font-size:.88rem}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo" data-go="accueil">⚖️ Barreau RP</div>
+    <nav id="nav">
+      <button data-go="accueil">Accueil</button>
+      <button data-go="simulation">Comparution</button>
+      <button data-go="objections">Objections</button>
+      <button data-go="code">Code pénal</button>
+      <button data-go="fiches">Fiches</button>
+      <button data-go="import">Mes lois</button>
+    </nav>
+  </div>
+</header>
+<main id="app"></main>
+<footer>Outil d'entraînement pour roleplay — univers et lois fictifs. Aucune valeur juridique réelle.</footer>
+
+<script>
+/* =========================================================================
+   1) TES LOIS
+   -------------------------------------------------------------------------
+   Remplace ce tableau par ton code pénal (ou utilise l'onglet "Mes lois"
+   pour coller ton texte directement depuis le site).
+   Champs : article, titre, categorie, description, peine (texte),
+            mois (nombre, pour les calculs), amende (nombre, en $)
+   ========================================================================= */
+const LOIS_PAR_DEFAUT = [
+  {article:"101", titre:"Excès de vitesse", categorie:"Code de la route", description:"Fait de circuler au-delà de la vitesse autorisée.", peine:"—", mois:0, amende:500},
+  {article:"102", titre:"Conduite dangereuse", categorie:"Code de la route", description:"Conduite mettant délibérément en danger la vie d'autrui.", peine:"10 mois", mois:10, amende:2500},
+  {article:"103", titre:"Délit de fuite", categorie:"Code de la route", description:"Fait de ne pas s'arrêter après un accident ou de fuir un contrôle des forces de l'ordre.", peine:"15 mois", mois:15, amende:3000},
+  {article:"201", titre:"Vol simple", categorie:"Atteintes aux biens", description:"Soustraction frauduleuse de la chose d'autrui.", peine:"10 mois", mois:10, amende:2000},
+  {article:"202", titre:"Vol de véhicule", categorie:"Atteintes aux biens", description:"Soustraction frauduleuse d'un véhicule appartenant à autrui.", peine:"20 mois", mois:20, amende:5000},
+  {article:"203", titre:"Braquage à main armée", categorie:"Atteintes aux biens", description:"Vol commis avec usage ou menace d'une arme.", peine:"45 mois", mois:45, amende:15000},
+  {article:"301", titre:"Coups et blessures", categorie:"Atteintes aux personnes", description:"Violences volontaires ayant entraîné des blessures.", peine:"15 mois", mois:15, amende:3000},
+  {article:"302", titre:"Agression d'un agent public", categorie:"Atteintes aux personnes", description:"Violences commises sur un agent dépositaire de l'autorité publique.", peine:"25 mois", mois:25, amende:7500},
+  {article:"303", titre:"Menaces de mort", categorie:"Atteintes aux personnes", description:"Menace de commettre un meurtre à l'encontre d'une personne.", peine:"10 mois", mois:10, amende:2500},
+  {article:"401", titre:"Port d'arme illégal", categorie:"Armes", description:"Détention ou port d'une arme sans licence valide.", peine:"20 mois", mois:20, amende:5000},
+  {article:"501", titre:"Détention de stupéfiants", categorie:"Stupéfiants", description:"Détention de produits stupéfiants pour usage personnel.", peine:"5 mois", mois:5, amende:1500},
+  {article:"502", titre:"Trafic de stupéfiants", categorie:"Stupéfiants", description:"Vente, transport ou distribution de produits stupéfiants.", peine:"30 mois", mois:30, amende:10000},
+  {article:"601", titre:"Refus d'obtempérer", categorie:"Atteintes à l'autorité", description:"Refus de se soumettre aux injonctions d'un agent des forces de l'ordre.", peine:"10 mois", mois:10, amende:2000},
+  {article:"602", titre:"Outrage à agent", categorie:"Atteintes à l'autorité", description:"Paroles, gestes ou menaces portant atteinte à la dignité d'un agent public.", peine:"5 mois", mois:5, amende:1500},
+  {article:"603", titre:"Entrave à la justice", categorie:"Atteintes à l'autorité", description:"Fait de dissimuler des preuves ou de faire obstacle à une enquête.", peine:"20 mois", mois:20, amende:5000}
+];
+
+/* ========================================================================= */
+const LS = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+const getLois = () => { const l = LS.get('brp_lois', null); return (l && l.length) ? l : LOIS_PAR_DEFAUT; };
+const usingCustom = () => !!(LS.get('brp_lois',null)||[]).length;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rand = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a; };
+const sample = (a,n) => shuffle(a).slice(0,n);
+const fmt$ = n => (Number(n)||0).toLocaleString('fr-FR')+' $';
+const $app = document.getElementById('app');
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+
+/* =========================================================================
+   2) CONTENU PÉDAGOGIQUE
+   ========================================================================= */
+const PRENOMS = ["Tony","Jessica","Marcus","Lena","Diego","Sofia","Kevin","Amira","Lucas","Nina","Rayan","Chloé","Victor","Inès","Malik","Jade"];
+const NOMS = ["Morales","Hart","Delacroix","Novak","Benali","Rossi","Walker","Durand","Kowalski","Mendes","Leroy","Okafor","Santini","Moreau"];
+const LIEUX = ["Vinewood Boulevard","Del Perro Pier","Sandy Shores","Paleto Bay","Mirror Park","Davis","Vespucci Beach","Rockford Hills","La Mesa","Grapeseed"];
+const AGENTS = ["Officier Reyes","Sergent Collins","Adjoint Barnes","Officier Petit","Lieutenant Graves","Officier Mbaye"];
+const JUGES = ["Juge Harrington","Juge Valmont","Juge Castillo","Juge Fairbanks"];
+const PROCS = ["Procureur Lambert","Procureure Steele","Procureur Navarro","Procureure Dumas"];
+
+/* Failles possibles du dossier. `indice` = ce qui apparaît dans le dossier (null = seulement découvrable en entretien). */
+const FAILLES = [
+  { id:"droits", nom:"Droits non lus lors de l'interpellation",
+    indice:"PV d'interpellation : la case « lecture des droits » n'est pas cochée.",
+    question:"Est-ce qu'on vous a lu vos droits quand on vous a arrêté ?",
+    reponse:"Non… ils m'ont juste plaqué contre la voiture et m'ont mis les menottes. Personne ne m'a rien expliqué.",
+    proc:"L'accusé a reconnu les faits lors de son audition, ses propres déclarations suffisent à établir sa culpabilité.",
+    best:"Objection, Votre Honneur. Mon client n'a pas été informé de ses droits lors de son interpellation, comme l'atteste le PV. Ses déclarations doivent être écartées des débats.",
+    ok:"Mon client était stressé, il ne savait pas ce qu'il disait.",
+    bad:["Mon client ment souvent, il ne faut pas le croire.","Pas d'observation, Votre Honneur."],
+    mots:["droit","lu","lecture","informé"] },
+  { id:"fouille", nom:"Fouille sans motif légitime",
+    indice:"Rapport : « Contrôle de routine. L'individu a été fouillé. » Aucun motif de fouille n'est mentionné.",
+    question:"Pourquoi les agents vous ont-ils fouillé ? Ils vous ont donné une raison ?",
+    reponse:"Aucune. Je marchais, ils m'ont arrêté et m'ont vidé les poches direct. J'ai demandé pourquoi, ils ont dit « parce que ».",
+    proc:"Les objets saisis lors de la fouille prouvent sans aucun doute l'implication de l'accusé.",
+    best:"Objection. La fouille a été réalisée sans aucun motif légitime, aucun n'est mentionné au rapport. Les éléments obtenus sont irrecevables.",
+    ok:"Ces objets auraient pu appartenir à quelqu'un d'autre.",
+    bad:["C'est vrai, mais il faut être indulgent.","Je n'ai pas eu le temps de lire le rapport."],
+    mots:["fouille","motif","irrecevable"] },
+  { id:"gav", nom:"Garde à vue au-delà du délai",
+    indice:"Heure d'interpellation : 14h05. Présentation au juge : 17h40 (délai réglementaire du serveur : 2h).",
+    question:"Combien de temps êtes-vous resté en cellule avant de voir un avocat ou un juge ?",
+    reponse:"Une éternité. Plus de trois heures je crois, ils m'ont oublié dans la cellule.",
+    proc:"La procédure s'est déroulée dans les règles, nous pouvons passer au fond du dossier.",
+    best:"Votre Honneur, je soulève la nullité de la procédure : mon client a été retenu plus de trois heures, au-delà du délai légal de garde à vue.",
+    ok:"Mon client a trouvé le temps long, il demande votre clémence.",
+    bad:["Aucune objection.","Mon client aurait dû se plaindre sur place."],
+    mots:["délai","garde à vue","heures","nullité"] },
+  { id:"camera", nom:"Preuve vidéo mentionnée mais non communiquée",
+    indice:"Rapport : « Les faits ont été filmés par la caméra-piéton de l'agent. » Aucune vidéo n'est jointe au dossier.",
+    question:"Est-ce que les agents vous filmaient ?",
+    reponse:"Oui, l'un d'eux avait une caméra sur le torse. Si vous regardez la vidéo, vous verrez que je n'ai rien fait de ce qu'ils racontent.",
+    proc:"Le rapport de l'officier est clair et suffit à établir les faits.",
+    best:"Votre Honneur, le rapport fait état d'une vidéo de caméra-piéton qui n'a jamais été communiquée à la défense. Je demande sa production, ou à défaut que le rapport soit apprécié avec la plus grande prudence.",
+    ok:"Le rapport de l'agent n'est qu'une version des faits.",
+    bad:["Je fais confiance à l'officier.","Objection, l'officier est corrompu."],
+    mots:["vidéo","caméra","communiqué","production"] },
+  { id:"temoin", nom:"Identification douteuse par le témoin",
+    indice:"Témoignage : « Il faisait nuit, j'étais à une cinquantaine de mètres, mais je pense que c'était lui. »",
+    question:"Le témoin dit vous avoir reconnu. Vous en pensez quoi ?",
+    reponse:"Il était à l'autre bout de la rue, en pleine nuit ! Et je porte un sweat noir comme la moitié de la ville.",
+    proc:"Un témoin oculaire a formellement identifié l'accusé sur les lieux.",
+    best:"« Formellement » ? Le témoin déclare lui-même qu'il faisait nuit, qu'il se trouvait à cinquante mètres et qu'il « pense » reconnaître mon client. Cette identification ne peut fonder une condamnation.",
+    ok:"Les témoins se trompent parfois.",
+    bad:["Objection, le témoin est un menteur.","Mon client n'aime pas ce témoin."],
+    mots:["témoin","nuit","mètres","doute","identification"] },
+  { id:"scelle", nom:"Saisie sans PV ni mise sous scellé",
+    indice:"Pièce à conviction : « objet récupéré et conservé par l'agent ». Aucun PV de saisie ni numéro de scellé.",
+    question:"Qu'est-ce que les agents ont fait de ce qu'ils vous ont pris ?",
+    reponse:"Ils l'ont mis dans leur poche. Aucun papier, rien signé, je ne sais même pas ce qu'ils ont réellement récupéré.",
+    proc:"La pièce à conviction saisie sur l'accusé est accablante.",
+    best:"Objection : aucun procès-verbal de saisie, aucun scellé. Rien ne garantit que la pièce présentée aujourd'hui est bien celle trouvée sur mon client. La chaîne de preuve est rompue.",
+    ok:"On ne sait pas vraiment d'où vient cet objet.",
+    bad:["Peut-on voir l'objet ? Il a l'air banal.","Pas de remarque."],
+    mots:["scellé","saisie","chaîne","procès-verbal","pv"] },
+  { id:"avocat", nom:"Demande d'avocat ignorée",
+    indice:null,
+    question:"Avez-vous demandé un avocat pendant votre audition ?",
+    reponse:"Oui, dès le début ! L'agent a rigolé et a dit que ça irait plus vite sans. J'ai fini par répondre à leurs questions.",
+    proc:"Durant son audition, l'accusé a donné des réponses incohérentes qui trahissent sa culpabilité.",
+    best:"Votre Honneur, mon client a demandé l'assistance d'un avocat dès le début de son audition et cette demande a été ignorée. Cette audition est irrégulière et doit être écartée.",
+    ok:"Mon client était fatigué pendant l'audition.",
+    bad:["Les incohérences ne prouvent rien, c'est tout.","Objection, c'est faux !"],
+    mots:["avocat","audition","assistance"] },
+  { id:"alibi", nom:"Alibi vérifiable",
+    indice:null,
+    question:"Où étiez-vous exactement au moment des faits ?",
+    reponse:"J'étais au garage de mon cousin à l'autre bout de la ville, il y avait trois clients avec nous. Ils peuvent tous témoigner.",
+    proc:"Rien ne permet de douter que l'accusé se trouvait sur les lieux au moment des faits.",
+    best:"Si, Votre Honneur : mon client se trouvait dans un garage à l'autre bout de la ville, en présence de trois témoins que la défense demande à faire entendre.",
+    ok:"Mon client affirme qu'il était ailleurs.",
+    bad:["Pas d'observation.","Mon client ne se souvient plus."],
+    mots:["alibi","garage","témoins","ailleurs"] }
+];
+
+/* Éléments du dossier qui semblent suspects mais sont parfaitement réguliers (pièges). */
+const LEURRES = [
+  "Le rapport est rédigé à la première personne par l'agent interpellateur.",
+  "L'accusé a été menotté pendant le transport vers le poste.",
+  "Le rapport mentionne que l'accusé a refusé de donner son nom au premier contrôle, puis l'a donné au poste.",
+  "Deux agents ont co-signé le rapport d'interpellation.",
+  "L'accusé a été placé en cellule le temps de vérifier son identité (durée : 20 minutes).",
+  "La photo d'identité judiciaire a été prise au poste.",
+  "Le dossier comporte une erreur de frappe dans le numéro de plaque, corrigée et paraphée par l'agent."
+];
+
+/* Circonstances atténuantes découvrables en entretien. */
+const ATTENUANTES = [
+  { id:"casier", question:"Vous avez déjà eu affaire à la justice ?", reponse:"Jamais. Casier vierge, c'est la première fois que je mets les pieds dans un tribunal.", nom:"Casier judiciaire vierge", mots:["casier","vierge","première fois","jamais"] },
+  { id:"travail", question:"Vous faites quoi dans la vie ?", reponse:"Je suis mécano depuis six ans, j'ai un CDI. Si je vais en prison, je perds mon boulot.", nom:"Insertion professionnelle stable", mots:["travail","emploi","mécan","cdi","métier"] },
+  { id:"famille", question:"Quelqu'un dépend de vous ?", reponse:"J'élève ma petite sœur seul depuis la mort de nos parents.", nom:"Charges familiales", mots:["sœur","soeur","famille","charge"] },
+  { id:"coop", question:"Comment ça s'est passé avec les agents ?", reponse:"J'ai tout de suite levé les mains et je me suis laissé faire, je n'ai jamais résisté.", nom:"Coopération lors de l'interpellation", mots:["coopér","résist","calme","laissé faire"] },
+  { id:"regrets", question:"Vous regrettez quelque chose ?", reponse:"Oui. J'ai fait n'importe quoi ce soir-là, j'aimerais m'excuser auprès de la victime.", nom:"Regrets sincères", mots:["regret","excuse","remords"] }
+];
+const QUESTIONS_NEUTRES = [
+  {question:"Vous avez mangé aujourd'hui ?", reponse:"Euh… oui, un sandwich. Pourquoi ?"},
+  {question:"Vous supportez quelle équipe ?", reponse:"…Sérieusement ? On a cinq minutes et vous me parlez de foot ?"},
+  {question:"Vous connaissez le juge ?", reponse:"Non, jamais vu."}
+];
+
+/* Lignes génériques du procureur (indépendantes des failles). */
+const PROC_GENERIQUES = [
+  { proc:"Votre Honneur, un collègue de l'officier m'a confié que l'accusé était bien connu dans le quartier pour ce genre d'affaires.",
+    best:"Objection, Votre Honneur : ouï-dire. Ces propos rapportés ne figurent pas au dossier et ne peuvent pas être vérifiés.",
+    ok:"Ce n'est qu'une rumeur.",
+    bad:["C'est faux, mon client est quelqu'un de bien.","Pas d'objection."],
+    fb:"Des propos rapportés par un tiers absent = ouï-dire. Ça s'objecte immédiatement." },
+  { proc:"Vu la gravité des faits, je requiers la peine maximale prévue par le code pénal.",
+    best:"Votre Honneur, la peine doit être proportionnée aux faits et à la personnalité de l'accusé. Le maximum est réservé aux cas les plus graves, ce qui n'est pas le cas ici.",
+    ok:"C'est beaucoup trop, Votre Honneur.",
+    bad:["Objection !","Mon client accepte n'importe quelle peine."],
+    fb:"On ne fait pas « objection » à des réquisitions : on y répond sur le fond en plaidant la proportionnalité et la personnalité du client." },
+  { proc:"Je souhaite aussi évoquer les faits survenus la semaine dernière à Paleto Bay, pour lesquels l'accusé est fortement soupçonné.",
+    best:"Objection, Votre Honneur : ces faits sont étrangers à la présente affaire, ne figurent pas au dossier et mon client n'a pas été poursuivi pour cela.",
+    ok:"Mon client n'a rien à voir avec Paleto Bay.",
+    bad:["Pas d'objection, il faut tout dire.","Mon client y était, mais il n'a rien fait."],
+    fb:"Des faits hors saisine ne doivent pas être débattus. Objection pour hors sujet / faits étrangers au dossier." }
+];
+
+/* Entraînement objections */
+const OBJECTIONS = [
+  {ctx:"Le procureur au témoin : « Vous avez bien vu l'accusé sortir de la banque avec un sac rempli de billets, n'est-ce pas ? »", rep:"suggestive", exp:"La question contient la réponse attendue : elle est suggestive (orientée)."},
+  {ctx:"Le témoin : « Mon voisin m'a dit que l'accusé avait une arme dans sa boîte à gants. »", rep:"ouidire", exp:"Le témoin rapporte ce qu'un tiers lui a dit : ouï-dire."},
+  {ctx:"Le procureur au témoin : « D'après vous, qu'est-ce que l'accusé avait en tête à ce moment-là ? »", rep:"speculation", exp:"Le témoin ne peut pas savoir ce que pensait quelqu'un d'autre : spéculation."},
+  {ctx:"Le procureur : « Parlons de la vie amoureuse de l'accusé en 2019… »", rep:"pertinence", exp:"Aucun lien avec les faits jugés : défaut de pertinence / hors sujet."},
+  {ctx:"Le procureur, criant, pour la quatrième fois : « Répondez ! Vous mentez, avouez-le ! »", rep:"harcelement", exp:"Pression répétée et agressive sur le témoin : harcèlement du témoin (et question déjà posée)."},
+  {ctx:"Le procureur : « Je vous ai déjà demandé où vous étiez à 22h, je vous le redemande : où étiez-vous à 22h ? » (le témoin a déjà répondu)", rep:"repetee", exp:"Le témoin a déjà répondu : question déjà posée et répondue."},
+  {ctx:"Le procureur au témoin : « À quelle heure êtes-vous arrivé sur les lieux ? »", rep:"aucune", exp:"Question ouverte, factuelle et pertinente : rien à objecter. Objecter à tort agace le juge."},
+  {ctx:"Le procureur : « Comment expliquez-vous qu'un honnête homme se balade avec 10 000 $ en liquide, à part s'il est criminel ? »", rep:"argumentative", exp:"Ce n'est pas une question mais une plaidoirie déguisée : question argumentative."},
+  {ctx:"Un agent témoigne : « J'ai vu l'accusé jeter un objet dans la poubelle, que j'ai ensuite récupéré. »", rep:"aucune", exp:"Témoignage direct sur ce que l'agent a lui-même vu : recevable."},
+  {ctx:"Le procureur : « Votre Honneur, je vais présenter une vidéo que la défense n'a jamais reçue. »", rep:"communication", exp:"Une preuve non communiquée à la défense ne peut être produite par surprise : violation du contradictoire."},
+  {ctx:"Le procureur au témoin expert : « En tant que mécanicien, diriez-vous que l'accusé souffre de troubles psychologiques ? »", rep:"speculation", exp:"Le témoin sort de son domaine de compétence : spéculation / incompétence du témoin."},
+  {ctx:"Le témoin : « Sur Twitter, tout le monde dit que c'est lui le coupable. »", rep:"ouidire", exp:"Rumeur et propos de tiers non identifiés : ouï-dire."},
+  {ctx:"Le procureur : « Vous étiez donc ivre, agressif et armé ce soir-là ? »", rep:"suggestive", exp:"Question suggestive (et composée) : elle impose la réponse."}
+];
+const MOTIFS = {
+  aucune:"Pas d'objection", suggestive:"Question suggestive", ouidire:"Ouï-dire", speculation:"Spéculation",
+  pertinence:"Défaut de pertinence", harcelement:"Harcèlement du témoin", repetee:"Question déjà posée",
+  argumentative:"Question argumentative", communication:"Preuve non communiquée"
+};
+
+/* =========================================================================
+   3) ROUTAGE
+   ========================================================================= */
+const routes = { accueil:renderAccueil, simulation:renderSimIntro, objections:renderObjections, code:renderCode, fiches:renderFiches, import:renderImport };
+function go(r){
+  if(!routes[r]) r='accueil';
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===r));
+  if(location.hash!=='#'+r) history.replaceState(null,'','#'+r);
+  window.scrollTo(0,0);
+  routes[r]();
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]'); if(t){e.preventDefault();go(t.dataset.go)}});
+
+/* =========================================================================
+   4) ACCUEIL
+   ========================================================================= */
+function renderAccueil(){
+  const st = LS.get('brp_stats',{parties:0,total:0,best:0,obj:0,objOk:0});
+  const moy = st.parties ? Math.round(st.total/st.parties) : 0;
+  const lois = getLois();
+  $app.innerHTML = `
+  <section class="hero">
+    <h1>Entraîne-toi à défendre, même commis d'office.</h1>
+    <p class="muted">Un dossier tombe, tu as cinq minutes avec ton client, puis le procureur attaque. Repère les failles, pose les bonnes questions, objecte au bon moment et plaide. Chaque comparution est générée à partir de <b>ton</b> code pénal.</p>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" data-go="simulation">⚖️ Lancer une comparution</button>
+      <button class="btn ghost" data-go="objections">Entraînement objections</button>
+    </div>
+  </section>
+  <div class="grid">
+    <div class="card"><div class="muted small">Comparutions jouées</div><div class="stat">${st.parties}</div></div>
+    <div class="card"><div class="muted small">Score moyen</div><div class="stat">${moy}%</div></div>
+    <div class="card"><div class="muted small">Meilleur score</div><div class="stat">${st.best}%</div></div>
+    <div class="card"><div class="muted small">Objections réussies</div><div class="stat">${st.objOk}/${st.obj}</div></div>
+  </div>
+  <div class="card">
+    <h3>Code pénal chargé</h3>
+    <p class="muted">${lois.length} articles — ${usingCustom() ? '<span class="tag gold">ton code pénal</span>' : '<span class="tag">exemple par défaut</span> Va dans <a href="#import" data-go="import">Mes lois</a> pour coller le tien.'}</p>
+  </div>
+  <div class="card">
+    <h3>Comment se déroule une comparution</h3>
+    <ol class="muted">
+      <li><b>Lecture du dossier</b> : coche ce qui te paraît irrégulier (attention aux pièges).</li>
+      <li><b>Entretien client</b> : 4 questions maximum, choisis-les bien.</li>
+      <li><b>Plaidoyer</b> : coupable, non coupable ou demande de renvoi.</li>
+      <li><b>Débats</b> : réponds au procureur.</li>
+      <li><b>Plaidoirie</b> : rédige ta plaidoirie finale, elle est analysée.</li>
+      <li><b>Verdict & debrief</b> : ce que tu as trouvé, ce que tu as raté.</li>
+    </ol>
+  </div>`;
+}
+
+/* =========================================================================
+   5) SIMULATION DE COMPARUTION
+   ========================================================================= */
+let SIM = null;
+const PHASES = ["Dossier","Entretien","Plaidoyer","Débats","Plaidoirie","Verdict"];
+
+function renderSimIntro(){
+  const lois = getLois();
+  const cats = [...new Set(lois.map(l=>l.categorie||'Général'))];
+  $app.innerHTML = `
+  <div class="card">
+    <h2>Nouvelle comparution</h2>
+    <p class="muted">Tu es commis d'office. Le greffe te remet le dossier quelques minutes avant l'audience.</p>
+    <div class="row" style="margin:12px 0">
+      <label style="flex:1;min-width:200px">Catégorie d'infraction
+        <select id="simCat"><option value="">Aléatoire</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+      </label>
+      <label style="flex:1;min-width:200px">Difficulté
+        <select id="simDiff">
+          <option value="1">Facile — failles visibles, peu de pièges</option>
+          <option value="2" selected>Normal</option>
+          <option value="3">Difficile — failles cachées, plus de pièges</option>
+        </select>
+      </label>
+    </div>
+    <button class="btn" id="startSim">Recevoir le dossier</button>
+  </div>`;
+  document.getElementById('startSim').onclick = ()=>{
+    SIM = genCase(document.getElementById('simCat').value, +document.getElementById('simDiff').value);
+    simRender();
+  };
+}
+
+function genCase(cat, diff){
+  let lois = getLois();
+  if(cat){ const f = lois.filter(l=>(l.categorie||'Général')===cat); if(f.length) lois=f; }
+  const main = rand(lois);
+  const charges = [main];
+  const others = lois.filter(l=>l!==main);
+  if(others.length && Math.random()<0.45) charges.push(rand(others));
+  const client = { nom: rand(PRENOMS)+' '+rand(NOMS), age: 19+Math.floor(Math.random()*35) };
+  const nbFailles = diff===1 ? 1+Math.floor(Math.random()*2) : diff===2 ? Math.floor(Math.random()*3) : Math.floor(Math.random()*3);
+  let pool = FAILLES;
+  if(diff===1) pool = FAILLES.filter(f=>f.indice);
+  const failles = sample(pool, nbFailles);
+  const leurres = sample(LEURRES, diff===1?1:diff===2?2:3);
+  const att = sample(ATTENUANTES, 1+Math.floor(Math.random()*2));
+  const coupable = failles.length===0 ? Math.random()<0.85 : Math.random()<0.6;
+  // pièces du dossier
+  const pieces = shuffle([
+    ...failles.filter(f=>f.indice && !(diff===3 && Math.random()<0.35)).map(f=>({txt:f.indice, faille:f.id})),
+    ...leurres.map(t=>({txt:t, faille:null}))
+  ]);
+  // questions d'entretien
+  const qFailles = failles.map(f=>({q:f.question,r:f.reponse,type:'faille',id:f.id}));
+  const otherF = sample(FAILLES.filter(f=>!failles.includes(f)), 3).map(f=>({q:f.question,r:neutralAnswer(f.id),type:'vide',id:f.id}));
+  const qAtt = att.map(a=>({q:a.question,r:a.reponse,type:'att',id:a.id}));
+  const otherA = sample(ATTENUANTES.filter(a=>!att.includes(a)),1).map(a=>({q:a.question,r:neutralAtt(a.id),type:'vide',id:a.id}));
+  const qNeutres = sample(QUESTIONS_NEUTRES,1).map(n=>({q:n.question,r:n.reponse,type:'neutre'}));
+  const questions = shuffle([...qFailles,...otherF,...qAtt,...otherA,...qNeutres]);
+  return {
+    charges, client, failles, att, coupable, pieces, questions,
+    lieu: rand(LIEUX), agent: rand(AGENTS), juge: rand(JUGES), proc: rand(PROCS),
+    heure: `${String(18+Math.floor(Math.random()*6)).padStart(2,'0')}h${String(Math.floor(Math.random()*60)).padStart(2,'0')}`,
+    diff, phase:0, score:0, max:0, log:[], asked:[], found:new Set(), revealed:new Set(), plea:null, debIdx:0, debats:null, plaidoirie:''
+  };
+}
+function neutralAnswer(id){
+  return ({
+    droits:"Oui, l'agent me les a lus quand il m'a passé les menottes.",
+    fouille:"Ils ont dit qu'ils avaient vu un truc dépasser de ma poche.",
+    gav:"Pas longtemps, une heure peut-être.",
+    camera:"Je ne crois pas, non.",
+    temoin:"Je ne sais pas qui c'est.",
+    scelle:"Ils ont tout mis dans un sachet et m'ont fait signer un papier.",
+    avocat:"Non, je n'y ai pas pensé.",
+    alibi:"…J'étais dans le coin, oui."
+  })[id] || "Je ne sais pas trop.";
+}
+function neutralAtt(id){
+  return ({casier:"Oui… deux-trois fois. Rien de grave.",travail:"Un peu de tout, rien de fixe.",famille:"Non, je vis seul.",coop:"J'ai un peu couru au début, je l'avoue.",regrets:"Regretter quoi ? J'ai rien fait de mal."})[id] || "Pas vraiment.";
+}
+function addScore(pts,max){ SIM.score+=pts; SIM.max+=max; }
+
+function simHeader(){
+  return `<div class="steps">${PHASES.map((p,i)=>`<span class="${i===SIM.phase?'on':i<SIM.phase?'done':''}">${i+1}. ${p}</span>`).join('')}</div>`;
+}
+function chargesHTML(){
+  return SIM.charges.map(c=>`<li><b>Art. ${esc(c.article)}</b> — ${esc(c.titre)} <span class="muted small">(${esc(c.peine||'—')}${c.amende?' · '+fmt$(c.amende):''})</span></li>`).join('');
+}
+function simRender(){
+  [phaseDossier,phaseEntretien,phasePlea,phaseDebats,phasePlaidoirie,phaseVerdict][SIM.phase]();
+  window.scrollTo(0,0);
+}
+
+/* --- Phase 1 : dossier --- */
+function phaseDossier(){
+  const s=SIM;
+  $app.innerHTML = `${simHeader()}
+  <div class="card">
+    <h2>Dossier : Ministère public c/ ${esc(s.client.nom)}</h2>
+    <p class="muted small">Audience présidée par le ${esc(s.juge)} · Accusation : ${esc(s.proc)}</p>
+    <h3>Chefs d'accusation</h3><ul>${chargesHTML()}</ul>
+    <h3>Résumé des faits</h3>
+    <p>Le ${esc(s.agent)} déclare être intervenu vers ${s.heure} à ${esc(s.lieu)}. ${esc(s.client.nom)}, ${s.client.age} ans, a été interpellé(e) pour des faits de <b>${esc(s.charges[0].titre.toLowerCase())}</b>${s.charges[1]?` et de <b>${esc(s.charges[1].titre.toLowerCase())}</b>`:''}. ${esc(s.charges[0].description||'')}</p>
+  </div>
+  <div class="card">
+    <h3>Pièces du dossier</h3>
+    <p class="muted small">Coche chaque élément que tu considères comme <b>une irrégularité exploitable</b> pour la défense. Les éléments normaux cochés à tort te coûtent des points.</p>
+    <div id="pieces">${s.pieces.map((p,i)=>`<label class="check"><input type="checkbox" data-i="${i}"><span>${esc(p.txt)}</span></label>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="valDossier">Valider mon analyse</button></div>
+    <div id="fbDossier"></div>
+  </div>`;
+  document.getElementById('valDossier').onclick = function(){
+    let pts=0, max=0, fb=[];
+    document.querySelectorAll('#pieces input').forEach(inp=>{
+      const p = s.pieces[+inp.dataset.i]; const lab=inp.closest('.check'); inp.disabled=true;
+      if(p.faille){ max+=2; if(inp.checked){pts+=2; s.found.add(p.faille); lab.classList.add('good')} else lab.classList.add('miss'); }
+      else if(inp.checked){ pts-=1; lab.classList.add('badc'); }
+    });
+    pts=Math.max(0,pts); if(max===0) max=1, pts = document.querySelectorAll('#pieces input:checked').length? 0 : 1;
+    addScore(pts,max);
+    const missed = s.pieces.filter(p=>p.faille && !s.found.has(p.faille));
+    fb.push(`<div class="fb ${pts>=max?'ok':pts>0?'mid':'ko'}"><b>${pts}/${max} pts.</b> ${
+      s.pieces.some(p=>p.faille) ? (missed.length ? 'En orange : les irrégularités que tu as laissées passer. ' : 'Toutes les irrégularités visibles ont été repérées. ') : 'Aucune irrégularité dans les pièces cette fois. '
+    }${document.querySelector('.check.badc')?'En rouge : des éléments parfaitement réguliers.':''}</div>`);
+    if(s.failles.some(f=>!f.indice)) fb.push(`<p class="muted small">💡 Certaines failles ne se voient pas dans le dossier : seul ton client peut te les révéler.</p>`);
+    document.getElementById('fbDossier').innerHTML = fb.join('') + `<button class="btn" id="next1">Aller voir le client →</button>`;
+    this.remove();
+    document.getElementById('next1').onclick=()=>{s.phase=1;simRender()};
+  };
+}
+
+/* --- Phase 2 : entretien --- */
+function phaseEntretien(){
+  const s=SIM, LIMIT=4;
+  const left = LIMIT - s.asked.length;
+  $app.innerHTML = `${simHeader()}
+  <div class="card">
+    <h2>Entretien avec ${esc(s.client.nom)}</h2>
+    <p class="muted">Parloir du tribunal. L'audience commence dans cinq minutes : tu n'as le temps que pour <b>${LIMIT} questions</b>. Il en reste <b>${left}</b>.</p>
+    <div class="speech client"><b>${esc(s.client.nom)} :</b> Vous êtes mon avocat ? Bon… qu'est-ce que vous voulez savoir ?</div>
+    ${s.asked.map(i=>{const q=s.questions[i];return `<div class="speech"><b>Toi :</b> ${esc(q.q)}</div><div class="speech client"><b>${esc(s.client.nom.split(' ')[0])} :</b> ${esc(q.r)}</div>`}).join('')}
+  </div>
+  <div class="card">
+    ${left>0 ? `<h3>Poser une question</h3>${s.questions.map((q,i)=>s.asked.includes(i)?'':`<button class="choice" data-q="${i}">${esc(q.q)}</button>`).join('')}` : ''}
+    <div class="row" style="margin-top:10px"><button class="btn ${left>0?'ghost':''}" id="next2">${left>0?'Terminer l\'entretien maintenant':'Entrer dans la salle d\'audience →'}</button></div>
+  </div>`;
+  document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.q; s.asked.push(i); const q=s.questions[i];
+    if(q.type==='faille' || q.type==='att') s.revealed.add(q.id);
+    phaseEntretien();
+  });
+  document.getElementById('next2').onclick=()=>{
+    const useful = s.failles.length + s.att.length;
+    const got = s.asked.filter(i=>['faille','att'].includes(s.questions[i].type)).length;
+    addScore(got*2, Math.min(LIMIT,useful)*2);
+    s.log.push(`Entretien : ${got} information(s) utile(s) obtenue(s) sur ${Math.min(LIMIT,useful)} possible(s).`);
+    s.phase=2; simRender();
+  };
+}
+
+/* --- Phase 3 : plaidoyer --- */
+function phasePlea(){
+  const s=SIM;
+  const known = s.failles.filter(f=>s.found.has(f.id)||s.revealed.has(f.id));
+  $app.innerHTML = `${simHeader()}
+  <div class="card">
+    <h2>Ouverture de l'audience</h2>
+    <div class="speech"><b>${esc(s.juge)} :</b> L'audience est ouverte. Affaire Ministère public contre ${esc(s.client.nom)}. Maître, votre client est poursuivi pour ${s.charges.map(c=>esc(c.titre.toLowerCase())).join(' et ')}. Comment plaide-t-il ?</div>
+    <div id="plea">
+      <button class="choice" data-p="nc">« Non coupable, Votre Honneur. »</button>
+      <button class="choice" data-p="c">« Coupable, Votre Honneur, et nous plaiderons sur la peine. »</button>
+      <button class="choice" data-p="renvoi">« Votre Honneur, la défense sollicite un renvoi : je viens d'être désigné et n'ai pas pu préparer le dossier. »</button>
+    </div>
+    <div id="fbPlea"></div>
+  </div>
+  <div class="card small muted">Ce que tu sais : ${known.length?known.map(f=>esc(f.nom)).join(' · '):'aucune irrégularité identifiée'}${[...s.revealed].filter(id=>s.att.some(a=>a.id===id)).length?' · circonstances atténuantes connues':''}.</div>`;
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+    const p=b.dataset.p; s.plea=p;
+    const hasDefense = known.length>0;
+    let best, msg;
+    if(hasDefense){ best='nc'; msg = "Tu disposes d'irrégularités ou d'éléments de défense : plaider non coupable est la bonne stratégie."; }
+    else if(!s.coupable){ best='nc'; msg = "Ton client conteste et rien ne te permet de penser qu'il ment : non coupable."; }
+    else { best='c'; msg = "Dossier solide et aucune faille identifiée : mieux vaut reconnaître et se battre sur la peine (circonstances atténuantes)."; }
+    let pts=0;
+    if(p===best) pts=3; else if(p==='renvoi') pts=1;
+    addScore(pts,3);
+    document.querySelectorAll('[data-p]').forEach(x=>{x.disabled=true; if(x.dataset.p===best)x.classList.add('best'); else if(x===b)x.classList.add(p==='renvoi'?'okc':'wrong')});
+    const juge = p==='renvoi' ? `<div class="speech"><b>${esc(s.juge)} :</b> Renvoi refusé, Maître. Vous avez eu accès à votre client et au dossier. Nous retenons donc une contestation, poursuivons.</div>` : '';
+    s.log.push(`Plaidoyer : ${p==='nc'?'non coupable':p==='c'?'coupable':'renvoi'} (${pts}/3).`);
+    document.getElementById('fbPlea').innerHTML = juge + `<div class="fb ${pts===3?'ok':pts?'mid':'ko'}"><b>${pts}/3.</b> ${msg}${p==='renvoi'?' Le renvoi peut se demander, mais en RP les juges l\'accordent rarement pour un commis d\'office qui a déjà vu son client.':''}</div><button class="btn" id="next3">Place aux débats →</button>`;
+    if(p==='renvoi') s.plea = hasDefense||!s.coupable ? 'nc':'c';
+    document.getElementById('next3').onclick=()=>{s.phase=3;simRender()};
+  });
+}
+
+/* --- Phase 4 : débats --- */
+function buildDebats(){
+  const s=SIM;
+  const rounds = s.failles.map(f=>({proc:f.proc, best:f.best, ok:f.ok, bad:f.bad, fb:`Faille : ${f.nom}.`+(f.indice?'':" Elle n'était découvrable qu'en posant la bonne question à ton client."), faille:f.id}));
+  const gen = sample(PROC_GENERIQUES, rounds.length>=2?1:2);
+  return shuffle([...rounds, ...gen]).slice(0,3);
+}
+function phaseDebats(){
+  const s=SIM;
+  if(!s.debats) s.debats = buildDebats();
+  const r = s.debats[s.debIdx];
+  if(!r){ s.phase=4; return simRender(); }
+  const opts = shuffle([{t:r.best,k:'best'},{t:r.ok,k:'ok'},...r.bad.map(t=>({t,k:'bad'}))]);
+  $app.innerHTML = `${simHeader()}
+  <div class="card">
+    <h2>Débats <span class="muted small">— échange ${s.debIdx+1}/${s.debats.length}</span></h2>
+    <div class="speech proc"><b>${esc(s.proc)} :</b> ${esc(r.proc)}</div>
+    <div class="speech"><b>${esc(s.juge)} :</b> Maître, la défense souhaite-t-elle répondre ?</div>
+    <div id="opts">${opts.map((o,i)=>`<button class="choice" data-k="${o.k}" data-i="${i}">${esc(o.t)}</button>`).join('')}</div>
+    <div id="fbDeb"></div>
+  </div>`;
+  document.querySelectorAll('#opts .choice').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k; const pts = k==='best'?3:k==='ok'?1:0;
+    addScore(pts,3);
+    if(r.faille && k==='best') s.revealed.add(r.faille);
+    document.querySelectorAll('#opts .choice').forEach(x=>{x.disabled=true; if(x.dataset.k==='best')x.classList.add('best'); else if(x===b)x.classList.add(k==='ok'?'okc':'wrong')});
+    const known = !r.faille || s.found.has(r.faille) || s.revealed.has(r.faille);
+    s.log.push(`Débat ${s.debIdx+1} : ${pts}/3.`);
+    document.getElementById('fbDeb').innerHTML = `<div class="fb ${pts===3?'ok':pts?'mid':'ko'}"><b>${pts}/3.</b> ${esc(r.fb)} ${k!=='best'?'La meilleure réponse est en vert : précise, fondée sur le dossier, adressée au juge.':''}</div><button class="btn" id="next4">${s.debIdx+1<s.debats.length?'Échange suivant →':'Passer à la plaidoirie →'}</button>`;
+    document.getElementById('next4').onclick=()=>{s.debIdx++; phaseDebats(); window.scrollTo(0,0)};
+  });
+}
+
+/* --- Phase 5 : plaidoirie --- */
+function phasePlaidoirie(){
+  const s=SIM;
+  $app.innerHTML = `${simHeader()}
+  <div class="card">
+    <h2>Plaidoirie finale</h2>
+    <div class="speech proc"><b>${esc(s.proc)} :</b> Je requiers ${totalPeine(s.charges).txt} à l'encontre de ${esc(s.client.nom)}.</div>
+    <div class="speech"><b>${esc(s.juge)} :</b> Maître, vous avez la parole pour votre plaidoirie.</div>
+    <p class="muted small">Rédige ce que tu dirais en audience (60 à 250 mots conseillés). Elle sera analysée : adresse au juge, articles cités, irrégularités soulevées, circonstances atténuantes, demande claire, ton professionnel.</p>
+    <textarea id="plaid" placeholder="Votre Honneur, …">${esc(s.plaidoirie)}</textarea>
+    <div class="row" style="margin-top:8px;justify-content:space-between"><span class="muted small" id="wc">0 mot</span><button class="btn" id="valPlaid">Plaider</button></div>
+  </div>
+  <details class="card"><summary>Besoin d'aide ? Structure type</summary>
+    <ol class="muted small">
+      <li>S'adresser au juge et se présenter (« Votre Honneur, Maître …, commis d'office pour la défense de … »)</li>
+      <li>Rappeler la charge et l'article visé</li>
+      <li>Soulever les irrégularités de procédure (nullité, irrecevabilité)</li>
+      <li>Contester le fond : doute, témoignage fragile, preuve manquante</li>
+      <li>Subsidiairement : personnalité du client, circonstances atténuantes</li>
+      <li>Demande précise : relaxe / à titre subsidiaire, peine réduite, amende, sursis</li>
+      <li>Remercier la cour</li>
+    </ol>
+  </details>`;
+  const ta=document.getElementById('plaid'), wc=document.getElementById('wc');
+  const upd=()=>{const n=ta.value.trim().split(/\s+/).filter(Boolean).length; wc.textContent=n+' mot'+(n>1?'s':''); s.plaidoirie=ta.value};
+  ta.oninput=upd; upd();
+  document.getElementById('valPlaid').onclick=()=>{
+    if(ta.value.trim().split(/\s+/).length<15){toast('Développe un peu plus ta plaidoirie.');return}
+    s.analyse = analyserPlaidoirie(ta.value);
+    addScore(s.analyse.pts, s.analyse.max);
+    s.phase=5; simRender();
+  };
+}
+function norm(t){return t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
+function analyserPlaidoirie(txt){
+  const s=SIM, t=norm(txt), items=[]; let pts=0,max=0;
+  const add=(label,ok,w=1,hint='')=>{items.push({label,ok,hint});max+=w;if(ok)pts+=w};
+  const words = txt.trim().split(/\s+/).length;
+  add("S'adresse au juge (Votre Honneur, Monsieur/Madame le Juge…)", /votre honneur|monsieur le (juge|president)|madame (la|le) (juge|presidente?)|la cour/.test(t));
+  add("Présente ou nomme le client", norm(s.client.nom).split(' ').some(p=>p.length>2 && t.includes(p)) || /mon client|ma cliente/.test(t));
+  const arts = s.charges.map(c=>String(c.article).toLowerCase());
+  add("Cite l'article ou la qualification poursuivie", arts.some(a=>new RegExp('(art(icle)?\\.?\\s*'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')').test(t)) || s.charges.some(c=>t.includes(norm(c.titre))),1,`Ex. : « l'article ${s.charges[0].article} (${s.charges[0].titre.toLowerCase()}) »`);
+  s.failles.forEach(f=>{
+    const known = s.found.has(f.id)||s.revealed.has(f.id);
+    const ok = f.mots.some(m=>t.includes(norm(m)));
+    add(`Soulève : ${f.nom}`, ok, 2, known?'Tu connaissais cette faille, il fallait l\'exploiter.':'Faille non découverte pendant l\'audience.');
+  });
+  const attKnown = s.att.filter(a=>s.revealed.has(a.id));
+  attKnown.forEach(a=>add(`Mentionne : ${a.nom}`, a.mots.some(m=>t.includes(norm(m))),1));
+  if(!s.failles.length && !attKnown.length) add("Plaide la personnalité / la proportionnalité de la peine", /proportion|personnalite|clemence|indulgence|seconde chance|reinsertion/.test(t));
+  add("Formule une demande claire (relaxe, nullité, peine réduite, sursis…)", /relax|acquitt|nullite|irrecevab|clemence|reduction|reduite|sursis|minimum|amende seule|dispense|indulgence/.test(t),2);
+  add("Conclut et remercie la cour", /merci|je vous remercie|remercie/.test(t));
+  add("Longueur adaptée (60–250 mots)", words>=60 && words<=250, 1, `${words} mots.`);
+  const fam = /\b(wesh|mec|frere|grave|ptdr|mdr|osef|tkt|wsh|bref|genre)\b|putain|merde/.test(t);
+  add("Ton professionnel (aucune familiarité)", !fam, 1);
+  return {items, pts, max, words};
+}
+function totalPeine(charges){
+  const m = charges.reduce((a,c)=>a+(+c.mois||0),0), a = charges.reduce((x,c)=>x+(+c.amende||0),0);
+  const parts=[]; if(m) parts.push(m+' mois de prison'); if(a) parts.push(fmt$(a)+' d\'amende');
+  return {mois:m, amende:a, txt: parts.join(' et ')||'la peine prévue par la loi'};
+}
+
+/* --- Phase 6 : verdict --- */
+function phaseVerdict(){
+  const s=SIM;
+  const pct = Math.round(100*s.score/Math.max(1,s.max));
+  const req = totalPeine(s.charges);
+  const failleExploit = s.failles.filter(f=>s.revealed.has(f.id)||s.found.has(f.id)).length;
+  let verdict, cls;
+  if(s.failles.length && failleExploit>=1 && pct>=65){ verdict = `<b>Relaxe.</b> Le tribunal retient les irrégularités soulevées par la défense. ${esc(s.client.nom)} est libre.`; cls='ok'; }
+  else if(pct>=80){ verdict = `<b>Coupable, avec une peine fortement réduite</b> : ${Math.round(req.mois*0.4)} mois${req.amende?` et ${fmt$(Math.round(req.amende*0.5))}`:''}. Le tribunal salue une défense de qualité.`; cls='ok'; }
+  else if(pct>=55){ verdict = `<b>Coupable</b> : ${Math.round(req.mois*0.7)} mois${req.amende?` et ${fmt$(Math.round(req.amende*0.8))}`:''}. La défense a obtenu une réduction partielle.`; cls='mid'; }
+  else { verdict = `<b>Coupable</b> : ${req.txt}. Le tribunal suit intégralement les réquisitions.`; cls='ko'; }
+  const st = LS.get('brp_stats',{parties:0,total:0,best:0,obj:0,objOk:0});
+  if(!s.saved){ st.parties++; st.total+=pct; st.best=Math.max(st.best,pct); LS.set('brp_stats',st); s.saved=true; }
+  $app.innerHTML = `${simHeader()}
+  <div class="card">
+    <div class="speech"><b>${esc(s.juge)} :</b> Après en avoir délibéré, le tribunal rend sa décision.</div>
+    <div class="fb ${cls}" style="font-size:1.05rem">${verdict}</div>
+    <div class="row" style="justify-content:space-between;margin-top:12px"><span>Score global</span><span class="score" style="font-size:1.6rem">${pct}%</span></div>
+    <div class="meter"><div style="width:${pct}%"></div></div>
+  </div>
+  <div class="card">
+    <h3>Debrief</h3>
+    <table>
+      <tr><th>Ce qu'il y avait à trouver</th><th>Toi</th></tr>
+      ${s.failles.map(f=>`<tr><td>${esc(f.nom)} <span class="muted small">${f.indice?'(visible au dossier)':'(entretien client)'}</span></td><td>${s.found.has(f.id)||s.revealed.has(f.id)?'✅':'❌'}</td></tr>`).join('')}
+      ${s.att.map(a=>`<tr><td>Circonstance atténuante : ${esc(a.nom)}</td><td>${s.revealed.has(a.id)?'✅':'❌'}</td></tr>`).join('')}
+      ${!s.failles.length?`<tr><td colspan="2" class="muted">Aucune faille de procédure dans ce dossier : il fallait jouer sur la peine.</td></tr>`:''}
+    </table>
+    <p class="muted small" style="margin-top:10px">${s.log.map(esc).join('<br>')}</p>
+  </div>
+  <div class="card">
+    <h3>Analyse de ta plaidoirie <span class="muted small">(${s.analyse.pts}/${s.analyse.max})</span></h3>
+    <ul class="cklist">${s.analyse.items.map(i=>`<li class="${i.ok?'y':''}">${esc(i.label)}${!i.ok&&i.hint?` <span class="muted small">— ${esc(i.hint)}</span>`:''}</li>`).join('')}</ul>
+    ${s.failles.length?`<details><summary>Exemples de formulations pour ce dossier</summary>${s.failles.map(f=>`<p class="quote">« ${esc(f.best)} »</p>`).join('')}</details>`:''}
+  </div>
+  <div class="row"><button class="btn" id="again">Nouvelle comparution</button><button class="btn ghost" data-go="fiches">Revoir les fiches</button></div>`;
+  document.getElementById('again').onclick=()=>{SIM=null;renderSimIntro()};
+}
+
+/* =========================================================================
+   6) ENTRAÎNEMENT OBJECTIONS
+   ========================================================================= */
+let OBJ = null;
+function renderObjections(){
+  if(!OBJ || OBJ.i>=OBJ.list.length) OBJ = {list:shuffle(OBJECTIONS).slice(0,8), i:0, ok:0, done:false};
+  const o = OBJ.list[OBJ.i];
+  const motifs = shuffle(Object.keys(MOTIFS).filter(k=>k!==o.rep && k!=='aucune')).slice(0,3);
+  const opts = shuffle([o.rep, ...motifs, ...(o.rep!=='aucune'?['aucune']:[])].filter((v,i,a)=>a.indexOf(v)===i));
+  $app.innerHTML = `
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2>Objection !</h2><span class="muted">${OBJ.i+1}/${OBJ.list.length} · <span class="score">${OBJ.ok} ✓</span></span></div>
+    <p class="muted small">Réagis vite : faut-il objecter, et pour quel motif ?</p>
+    <div class="speech proc">${esc(o.ctx)}</div>
+    <div id="oopts">${opts.map(k=>`<button class="choice" data-m="${k}">${k==='aucune'?'Pas d\'objection':'« Objection, Votre Honneur : '+esc(MOTIFS[k].toLowerCase())+'. »'}</button>`).join('')}</div>
+    <div id="ofb"></div>
+  </div>`;
+  document.querySelectorAll('#oopts .choice').forEach(b=>b.onclick=()=>{
+    const good = b.dataset.m===o.rep; if(good) OBJ.ok++;
+    const st=LS.get('brp_stats',{parties:0,total:0,best:0,obj:0,objOk:0}); st.obj++; if(good)st.objOk++; LS.set('brp_stats',st);
+    document.querySelectorAll('#oopts .choice').forEach(x=>{x.disabled=true; if(x.dataset.m===o.rep)x.classList.add('best'); else if(x===b)x.classList.add('wrong')});
+    const last = OBJ.i+1>=OBJ.list.length;
+    document.getElementById('ofb').innerHTML = `<div class="fb ${good?'ok':'ko'}">${good?'<b>Retenue.</b> ':'<b>Rejetée.</b> '}${esc(o.exp)}</div>
+      ${last?`<div class="fb mid">Série terminée : <b>${OBJ.ok}/${OBJ.list.length}</b></div>`:''}
+      <button class="btn" id="onext">${last?'Nouvelle série':'Suivante →'}</button>`;
+    document.getElementById('onext').onclick=()=>{OBJ.i++; if(last) OBJ=null; renderObjections()};
+  });
+}
+
+/* =========================================================================
+   7) CODE PÉNAL + CALCULATEUR
+   ========================================================================= */
+let SEL = new Set();
+function renderCode(){
+  const lois = getLois();
+  const cats = [...new Set(lois.map(l=>l.categorie||'Général'))];
+  $app.innerHTML = `
+  <div class="card">
+    <h2>Code pénal ${usingCustom()?'<span class="tag gold">personnalisé</span>':'<span class="tag">exemple</span>'}</h2>
+    <div class="row">
+      <input type="search" id="q" placeholder="Rechercher un article, un mot-clé…" style="flex:2;min-width:200px">
+      <select id="cat" style="flex:1;min-width:160px"><option value="">Toutes catégories</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+    </div>
+    <p class="muted small" style="margin-top:8px">Clique sur des articles pour les cumuler dans le calculateur de peine.</p>
+  </div>
+  <div id="lst"></div>
+  <div id="tot"></div>`;
+  const draw=()=>{
+    const q=norm(document.getElementById('q').value), c=document.getElementById('cat').value;
+    const f = lois.map((l,i)=>({l,i})).filter(({l})=>(!c||(l.categorie||'Général')===c) && (!q||norm(`${l.article} ${l.titre} ${l.description} ${l.categorie}`).includes(q)));
+    const byCat={}; f.forEach(x=>{const k=x.l.categorie||'Général';(byCat[k]=byCat[k]||[]).push(x)});
+    document.getElementById('lst').innerHTML = Object.keys(byCat).length ? Object.entries(byCat).map(([k,arr])=>`
+      <h3 style="margin-top:18px">${esc(k)}</h3>
+      <div class="grid">${arr.map(({l,i})=>`
+        <div class="law ${SEL.has(i)?'sel':''}" data-i="${i}" style="cursor:pointer">
+          <div class="head"><span class="art">Art. ${esc(l.article)}</span><span class="pen">${l.peine&&l.peine!=='—'?`<span class="tag gold">${esc(l.peine)}</span>`:''}${l.amende?`<span class="tag">${fmt$(l.amende)}</span>`:''}</span></div>
+          <b>${esc(l.titre)}</b>
+          ${l.description?`<span class="muted small">${esc(l.description)}</span>`:''}
+        </div>`).join('')}</div>`).join('') : '<p class="muted">Aucun résultat.</p>';
+    document.querySelectorAll('.law').forEach(el=>el.onclick=()=>{const i=+el.dataset.i; SEL.has(i)?SEL.delete(i):SEL.add(i); draw()});
+    const chosen=[...SEL].map(i=>lois[i]).filter(Boolean);
+    const t=totalPeine(chosen);
+    document.getElementById('tot').innerHTML = chosen.length ? `<div class="sticky-total"><span>${chosen.length} article(s)</span><b class="score">${t.mois} mois</b><b class="score">${fmt$(t.amende)}</b><button class="btn ghost" id="clr">Vider</button></div>` : '';
+    const clr=document.getElementById('clr'); if(clr) clr.onclick=()=>{SEL.clear();draw()};
+  };
+  document.getElementById('q').oninput=draw; document.getElementById('cat').onchange=draw; draw();
+}
+
+/* =========================================================================
+   8) FICHES
+   ========================================================================= */
+function renderFiches(){
+  $app.innerHTML = `
+  <h2>Fiches de l'avocat</h2>
+  <details open><summary>⏱️ Commis d'office : les 5 minutes avec ton client</summary>
+    <ol>
+      <li>Te présenter : « Je suis Maître …, désigné(e) d'office pour vous défendre. Ce que vous me dites reste entre nous. »</li>
+      <li>Vérifier son état : blessé ? besoin médical ? Ça peut devenir un argument.</li>
+      <li>Ses droits : lui ont-ils été lus ? A-t-il demandé un avocat ? Combien de temps en cellule ?</li>
+      <li>Les circonstances : pourquoi l'a-t-on contrôlé, fouillé ? Y avait-il une caméra ? Des témoins ?</li>
+      <li>Sa version : où était-il ? Avec qui ? Peut-on le prouver ?</li>
+      <li>Sa personnalité : casier, travail, famille, coopération, regrets.</li>
+      <li>Fixer la stratégie avec lui : contester ou reconnaître ? C'est <b>lui</b> qui décide de plaider coupable ou non.</li>
+    </ol>
+  </details>
+  <details><summary>🗣️ Formules d'audience</summary>
+    <table>
+      <tr><th>Situation</th><th>Formule</th></tr>
+      <tr><td>Se présenter</td><td class="quote">« Votre Honneur, Maître …, pour la défense de M./Mme …, commis(e) d'office. »</td></tr>
+      <tr><td>Plaider non coupable</td><td class="quote">« Mon client plaide non coupable, Votre Honneur. »</td></tr>
+      <tr><td>Objecter</td><td class="quote">« Objection, Votre Honneur : [motif]. »</td></tr>
+      <tr><td>Objection rejetée</td><td class="quote">« Bien, Votre Honneur. » (on n'insiste pas)</td></tr>
+      <tr><td>Nullité</td><td class="quote">« La défense soulève la nullité de la procédure, au motif que… »</td></tr>
+      <tr><td>Demander une pièce</td><td class="quote">« La défense sollicite la production de [la vidéo / le PV de saisie], mentionné(e) au dossier mais jamais communiqué(e). »</td></tr>
+      <tr><td>Interroger un témoin</td><td class="quote">« Avec votre permission, Votre Honneur, j'aimerais poser quelques questions au témoin. »</td></tr>
+      <tr><td>Demande principale + subsidiaire</td><td class="quote">« Je vous demande la relaxe de mon client. À titre subsidiaire, une peine limitée à une amende. »</td></tr>
+      <tr><td>Conclure</td><td class="quote">« Je vous remercie, Votre Honneur. »</td></tr>
+    </table>
+  </details>
+  <details><summary>🔎 Checklist des vices de procédure</summary>
+    <ul>
+      <li>Droits non lus / non compris lors de l'interpellation</li>
+      <li>Demande d'avocat ignorée pendant l'audition</li>
+      <li>Fouille sans motif légitime</li>
+      <li>Garde à vue au-delà du délai prévu par le règlement du serveur</li>
+      <li>Saisie sans PV ni scellé (chaîne de preuve rompue)</li>
+      <li>Preuve citée mais jamais communiquée à la défense (vidéo, rapport…)</li>
+      <li>Identification douteuse (nuit, distance, description vague)</li>
+      <li>Incohérences d'heures, de lieux ou de nombres entre les rapports</li>
+      <li>Qualification erronée : les faits ne correspondent pas à l'article visé</li>
+    </ul>
+  </details>
+  <details><summary>✋ Motifs d'objection</summary>
+    <table>
+      <tr><th>Motif</th><th>Quand l'utiliser</th></tr>
+      <tr><td>Ouï-dire</td><td>Le témoin rapporte ce qu'un autre lui a dit.</td></tr>
+      <tr><td>Question suggestive</td><td>La question contient la réponse (« Vous l'avez bien vu, n'est-ce pas ? »).</td></tr>
+      <tr><td>Spéculation</td><td>On demande au témoin de deviner ou de parler hors de ses compétences.</td></tr>
+      <tr><td>Défaut de pertinence</td><td>Sans lien avec les faits jugés.</td></tr>
+      <tr><td>Question argumentative</td><td>Le procureur plaide au lieu de questionner.</td></tr>
+      <tr><td>Harcèlement du témoin</td><td>Pression, cris, intimidation.</td></tr>
+      <tr><td>Question déjà posée</td><td>Le témoin a déjà répondu.</td></tr>
+      <tr><td>Preuve non communiquée</td><td>Pièce sortie par surprise sans que la défense l'ait reçue.</td></tr>
+    </table>
+  </details>
+  <details><summary>🧱 Structure d'une plaidoirie</summary>
+    <ol>
+      <li><b>Accroche</b> : s'adresser au juge, présenter le client comme une personne.</li>
+      <li><b>La forme</b> : irrégularités de procédure → nullité / irrecevabilité.</li>
+      <li><b>Le fond</b> : les éléments constitutifs de l'article sont-ils tous prouvés ? Où est le doute ?</li>
+      <li><b>La personne</b> : casier, emploi, famille, coopération, regrets.</li>
+      <li><b>La demande</b> : principale (relaxe) puis subsidiaire (peine réduite, amende, sursis).</li>
+      <li><b>Remercier.</b></li>
+    </ol>
+    <p class="muted small">Règle d'or : on ne ment jamais au juge, on n'insulte jamais l'accusation, on cite les articles.</p>
+  </details>
+  <details><summary>🚫 Erreurs fréquentes en RP</summary>
+    <ul>
+      <li>Objecter à tout : le juge finit par ne plus t'écouter.</li>
+      <li>Traiter le policier de menteur sans preuve.</li>
+      <li>Plaider coupable sans l'accord du client.</li>
+      <li>Oublier la demande finale : le juge doit savoir ce que tu veux.</li>
+      <li>Parler comme dans la rue (« wesh », « le mec »…).</li>
+      <li>Ne pas lire le dossier avant d'entrer en audience.</li>
+    </ul>
+  </details>`;
+}
+
+/* =========================================================================
+   9) IMPORT DE TES LOIS
+   ========================================================================= */
+function parseLois(text){
+  text = text.trim(); if(!text) return [];
+  if(/^\s*\[/.test(text)){ try{ const j=JSON.parse(text); if(Array.isArray(j)) return j.map(cleanLoi); }catch(e){} }
+  const out=[]; let cat='Général', cur=null, auto=1;
+  const peineRe = /(\d+(?:[.,]\d+)?)\s*(mois|minutes?|min|ans?|années?|jours?|h|heures?)\b/i;
+  const amendeRe = /(?:\$\s*(\d[\d\s.,]*\d|\d))|(?:(\d[\d\s.,]*\d|\d)\s*(?:\$|€|dollars?|euros?))/i;
+  const extract = (o, s) => {
+    const p = s.match(peineRe); if(p && !o.mois){ let n=parseFloat(p[1].replace(',','.')); const u=p[2].toLowerCase(); if(/^an|^ann/.test(u)) n*=12; o.mois=Math.round(n); o.peine=p[0]; }
+    const a = s.match(amendeRe); if(a && !o.amende){ o.amende = parseInt((a[1]||a[2]).replace(/[\s.,]/g,''))||0; }
+  };
+  for(const raw of text.split(/\r?\n/)){
+    const l = raw.trim(); if(!l) continue;
+    const isHeader = /^#+\s*/.test(l) || /^(titre|chapitre|section|partie|livre)\b/i.test(l) || (l.length<60 && l===l.toUpperCase() && /[A-ZÉÈ]/.test(l) && !/\d+\s*(mois|\$)/i.test(l));
+    if(isHeader && !/^art/i.test(l)){ cat = l.replace(/^#+\s*/,'').replace(/^(titre|chapitre|section|partie|livre)\s*[\w.]*\s*[-–—:.]?\s*/i,'') || l; cur=null; continue; }
+    const m = l.match(/^(?:art(?:icle)?\.?\s*)([\w.\-/]+)\s*[-–—:.)|]?\s*(.*)$/i);
+    const loose = !m && !/^(peine|sanction|amende|prison|emprisonnement)\b/i.test(l) && (peineRe.test(l)||amendeRe.test(l)) && /[-–—|;]/.test(l);
+    if(m || loose){
+      const num = m ? m[1].replace(/[.:]$/,'') : String(auto);
+      let rest = m ? m[2] : l;
+      const o = {article:num, titre:'', categorie:cat, description:'', peine:'', mois:0, amende:0};
+      extract(o, rest);
+      const parts = rest.split(/\s+[-–—|;]\s+|\s*\|\s*|\s*;\s*/).map(x=>x.trim()).filter(Boolean);
+      const textual = parts.filter(p=>!(peineRe.test(p) && p.replace(peineRe,'').replace(/prison|peine|de|d'|:|emprisonnement/gi,'').trim().length<3) && !(amendeRe.test(p) && p.replace(amendeRe,'').replace(/amende|de|d'|:/gi,'').trim().length<3));
+      let first = textual[0]||'';
+      const colon = first.indexOf(':');
+      if(colon>0 && colon<70){ o.titre=first.slice(0,colon).trim(); o.description=[first.slice(colon+1).trim(),...textual.slice(1)].filter(Boolean).join(' — '); }
+      else { o.titre=first; o.description=textual.slice(1).join(' — '); }
+      if(!o.titre) o.titre = 'Article '+num;
+      out.push(o); cur=o; auto++;
+    } else if(cur){
+      extract(cur, l);
+      const clean = l.replace(/^(peine|sanction|amende)\s*:\s*/i,'');
+      if(!(peineRe.test(l)&&l.length<40) && !(amendeRe.test(l)&&l.length<40)) cur.description = (cur.description?cur.description+' ':'')+clean;
+    }
+  }
+  return out.map(cleanLoi);
+}
+function cleanLoi(l){
+  return { article:String(l.article??l.art??''), titre:String(l.titre??l.nom??l.title??'Sans titre'), categorie:String(l.categorie??l.category??'Général'),
+    description:String(l.description??''), peine:String(l.peine ?? (l.mois?l.mois+' mois':'—')) || '—', mois:+l.mois||0, amende:+l.amende||0 };
+}
+function renderImport(){
+  const cur = LS.get('brp_lois',null);
+  $app.innerHTML = `
+  <div class="card">
+    <h2>Mes lois</h2>
+    <p>Colle ton code pénal ci-dessous. Le site essaie de reconnaître automatiquement les articles, les peines (mois) et les amendes ($). Tes lois sont enregistrées <b>dans ton navigateur</b>.</p>
+    <p class="muted small">Statut : ${cur&&cur.length?`<span class="tag gold">${cur.length} articles personnalisés chargés</span>`:'<span class="tag">exemple par défaut</span>'}</p>
+    <textarea id="src" style="min-height:260px" placeholder="# Atteintes aux biens
+Article 12 - Vol simple : soustraction frauduleuse du bien d'autrui - 10 mois - 2000$
+Article 13 - Vol de véhicule | 20 mois | 5000$
+
+# Code de la route
+Art. 40 : Excès de vitesse - 500$"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost" id="prev">Prévisualiser</button>
+      <button class="btn" id="save">Enregistrer</button>
+      <button class="btn ghost" id="exp">Exporter (JSON)</button>
+      <button class="btn danger" id="reset">Revenir à l'exemple</button>
+    </div>
+    <div id="pv"></div>
+  </div>
+  <details class="card"><summary>Formats acceptés</summary>
+    <ul class="small">
+      <li>Une ligne par article commençant par <code>Article 12</code>, <code>Art. 12</code> ou <code>Art 12 :</code></li>
+      <li>Séparateurs : <code> - </code>, <code>|</code>, <code>;</code> ou <code>:</code> après le titre</li>
+      <li>Peine : <code>10 mois</code>, <code>2 ans</code>, <code>15 minutes</code> · Amende : <code>2000$</code>, <code>$2000</code>, <code>2 000 €</code></li>
+      <li>Catégories : une ligne commençant par <code>#</code>, <code>Titre</code>, <code>Chapitre</code>, ou écrite EN MAJUSCULES</li>
+      <li>Les lignes suivantes sans « Article » sont ajoutées à la description de l'article précédent</li>
+      <li>Ou un tableau JSON : <code>[{"article":"12","titre":"…","categorie":"…","description":"…","mois":10,"amende":2000}]</code></li>
+    </ul>
+    <p class="muted small">Pour que tout le monde voie ton code pénal sur le site en ligne (et pas seulement toi), exporte-le en JSON et colle-le dans <code>LOIS_PAR_DEFAUT</code> au début du fichier <code>index.html</code>.</p>
+  </details>`;
+  const src=document.getElementById('src');
+  if(cur&&cur.length) src.value = JSON.stringify(cur,null,1);
+  const preview=()=>{
+    const r=parseLois(src.value);
+    document.getElementById('pv').innerHTML = r.length ? `<div class="fb ok"><b>${r.length} articles détectés.</b> Vérifie le tableau avant d'enregistrer.</div>
+      <div style="overflow:auto;max-height:420px"><table><tr><th>Art.</th><th>Titre</th><th>Catégorie</th><th>Peine</th><th>Amende</th></tr>
+      ${r.map(l=>`<tr><td>${esc(l.article)}</td><td><b>${esc(l.titre)}</b><br><span class="muted small">${esc(l.description)}</span></td><td>${esc(l.categorie)}</td><td>${l.mois?l.mois+' mois':'—'}</td><td>${l.amende?fmt$(l.amende):'—'}</td></tr>`).join('')}
+      </table></div>` : `<div class="fb ko">Aucun article reconnu. Vérifie que chaque article commence par « Article » ou « Art. ».</div>`;
+    return r;
+  };
+  document.getElementById('prev').onclick=preview;
+  document.getElementById('save').onclick=()=>{const r=preview(); if(r.length){LS.set('brp_lois',r); SEL.clear(); toast(`${r.length} articles enregistrés ✓`)}};
+  document.getElementById('reset').onclick=()=>{localStorage.removeItem('brp_lois'); SEL.clear(); toast('Code pénal d\'exemple restauré'); renderImport()};
+  document.getElementById('exp').onclick=()=>{
+    const data = JSON.stringify(getLois(),null,2);
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data],{type:'application/json'})); a.download='code-penal.json'; a.click();
+  };
+}
+
+/* ========================================================================= */
+go((location.hash||'#accueil').slice(1));
+</script>
+</body>
+</html>
