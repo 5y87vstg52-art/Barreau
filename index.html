@@ -1134,7 +1134,7 @@ const CHECKS=[
 
 /* ---------- Détection par mots-clés dans les versions ---------- */
 const HINTS=[
- {src:'agent',re:/fouill/,not:/arrest|garde a vue|k9|chien|consent|mandat|urgence/,chk:'fouilleBase',t:"La version de l'agent parle d'une fouille sans en donner la base légale."},
+ {src:'agent',re:/fouill/,not:/(apres|lors de|suite a) (son |l.?|sa )?(arrest|interpel|mise en garde)|garde a vue|k9|chien|consent|mandat|urgence/,chk:'fouilleBase',t:"La version de l'agent parle d'une fouille sans en donner la base légale."},
  {src:'agent',re:/routine|aleatoire|au hasard|comportement suspect|air suspect|louche/,chk:'controle',t:"Le motif du contrôle semble vague (« routine », « suspect »…)."},
  {src:'all',re:/camera|bodycam|body cam|video|dashcam|enregistr/,chk:'video',t:"Une vidéo est mentionnée : a-t-elle été transmise à la défense ?"},
  {src:'all',re:/temoin/,chk:'temoin',t:"Un témoin est mentionné : vérifie les conditions de son identification."},
@@ -1165,6 +1165,10 @@ function analyse(){
   if(j>0&&ch.length){const lim=Math.min(...ch.map(c=>delaiPrescription(c)??Infinity));
     if(lim!==Infinity&&j>lim)out.fortes.push({nom:`Prescription possible (${j} j > ${lim} j)`,refs:[['C.P.','1602'],['C.P.','1604']],dire:`les faits remontent à ${j} jours ; le délai de prescription de l'article 1602 du Code pénal est de ${lim} jours, l'action pénale est éteinte, sauf acte d'enquête interruptif (article 1604)`,ask:"Quel acte d'enquête a été accompli entre les faits et l'interpellation ?"});
   }
+  // Stupéfiants : moins de 6 unités (C.P. 8103)
+  if(ch.some(c=>c.art==='CP. 8103')){const all=norm(AS.agentTxt+' '+AS.clientTxt+' '+AS.autres);
+    const nums=[...all.matchAll(/(\d+)\s*(pochons?|unites?|sachets?|grammes?|g\b|joints?|doses?)/g)].map(m=>+m[1]);
+    if(nums.length&&Math.max(...nums)<6)out.fortes.push({nom:`Quantité de stupéfiant inférieure à 6 unités (${Math.max(...nums)})`,refs:[['C.P.','8103']],dire:`la quantité saisie, ${Math.max(...nums)} unité(s), est inférieure au seuil de six unités fixé par l'article 8103 du Code pénal : elle entraîne une simple saisie, sans poursuite pénale. Le chef de possession de produit stupéfiant doit être abandonné`,ask:"Combien d'unités exactement ont été saisies ? Ont-elles été comptées et placées sous scellé ?"});}
   // Check-list
   CHECKS.forEach(c=>{if(c.info||!c.bad)return;if(c.dep&&AS.chk[c.dep]!=='oui')return;const v=AS.chk[c.id];if(v===c.bad)out.fortes.push(c);});
   // Mots-clés
@@ -1257,6 +1261,7 @@ function renderAssistant(){
     <div class="row" style="margin-top:8px"><button class="btn" id="asParse">Analyser le texte</button></div>
   </div>
   <div id="asFiche"></div>
+  <div id="asTrans"></div>
   <div class="card" id="asVers"></div>
   <div id="asAna"></div>`;
   const drop=document.getElementById('drop'),file=document.getElementById('file');
@@ -1265,8 +1270,8 @@ function renderAssistant(){
   drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))runOCR(f)};
   const raw=document.getElementById('asRaw');raw.oninput=()=>{AS.raw=raw.value;saveAS()};
   document.getElementById('asParse').onclick=()=>{AS.raw=raw.value;applyParse()};
-  document.getElementById('asReset').onclick=()=>{if(!confirmAbandon())return;AS=AS_DEFAULT();saveAS();renderAssistant()};
-  renderFiche();renderVersions();updateAna();
+  document.getElementById('asReset').onclick=()=>{if(!confirmAbandon())return;recStop();AS=AS_DEFAULT();AS.trans=[];AS.who='agent';AS.autoFill=true;saveAS();renderAssistant()};
+  renderFiche();renderTrans();renderVersions();updateAna();
 }
 document.addEventListener('paste',e=>{if(location.hash!=='#assistant')return;const it=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();runOCR(it.getAsFile())}});
 
@@ -1335,6 +1340,120 @@ function updateAna(){
   </div>`;
   document.getElementById('asCopy').onclick=()=>{const t=document.getElementById('asDraft');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>toast('Copié ✓'),()=>{document.execCommand('copy');toast('Copié ✓')})};
 }
+
+/* ========================================================================
+   TRANSCRIPTION EN DIRECT (Web Speech API — Chrome / Edge)
+   ======================================================================== */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const WHO=[['agent','Agent','1'],['client','Client','2'],['proc','Procureur','3'],['moi','Moi','4'],['autre','Autre / témoin','5']];
+let REC=null,LISTEN=false,INTERIM='';
+if(!AS.trans)AS.trans=[];if(!AS.who)AS.who='agent';if(AS.autoFill===undefined)AS.autoFill=true;
+function cleanSpeech(t){
+  t=t.trim().replace(/\s+/g,' ')
+    .replace(/\s(virgule)\b/gi,',').replace(/\s(point d'interrogation)\b/gi,' ?').replace(/\s(point)(\s|$)/gi,'.$2')
+    .replace(/(\d{1,2}) ?h ?(\d{2})/g,'$1h$2');
+  if(!t)return t;t=t.charAt(0).toUpperCase()+t.slice(1);
+  if(!/[.!?…]$/.test(t))t+='.';return t;
+}
+function whoLabel(w){const f=AS.fields;return w==='agent'?('Agent'+(f.agent?' '+f.agent:'')):w==='client'?([f.prenom,f.nom].filter(Boolean).join(' ')||'Client'):w==='proc'?(AS.procNom||'Procureur'):w==='moi'?('Me '+(AS.moi||'avocat')):'Autre'}
+function addSeg(text){
+  text=cleanSpeech(text);if(!text)return;
+  const d=new Date(),seg={t:`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,who:AS.who,text};
+  AS.trans.push(seg);
+  if(AS.autoFill&&(seg.who==='agent'||seg.who==='client')){
+    const k=seg.who==='agent'?'agentTxt':'clientTxt';AS[k]=(AS[k]?AS[k].replace(/\s+$/,'')+' ':'')+text;
+    const ta=document.getElementById(seg.who==='agent'?'asAgent':'asClient');if(ta)ta.value=AS[k];debAna();
+  }
+  saveAS();renderTransList();
+}
+function recStart(){
+  if(!SR)return;
+  LISTEN=true;REC=new SR();REC.lang='fr-FR';REC.continuous=true;REC.interimResults=true;
+  REC.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)addSeg(r[0].transcript);else it+=r[0].transcript}INTERIM=it;const el=document.getElementById('trInterim');if(el)el.textContent=it?'… '+it:''};
+  REC.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;
+    const msg={'not-allowed':"Micro refusé : autorise le micro pour ce site (icône 🔒 à gauche de l'adresse).",'audio-capture':"Aucun micro (ou périphérique d'entrée) détecté.",'network':"Erreur réseau : la reconnaissance vocale de Chrome nécessite Internet."}[e.error]||('Erreur : '+e.error);
+    if(e.error==='not-allowed'||e.error==='audio-capture')LISTEN=false;trStatus(msg,true)};
+  REC.onend=()=>{if(LISTEN)setTimeout(()=>{try{REC.start()}catch(e){}},250);else trStatus('⏸️ Arrêté.')};
+  try{REC.start();trStatus('🔴 Écoute en cours…')}catch(e){trStatus('Impossible de démarrer : '+e.message,true)}
+  renderTransCtl();
+}
+function recStop(){LISTEN=false;try{REC&&REC.stop()}catch(e){}INTERIM='';renderTransCtl()}
+function trStatus(t,err){const el=document.getElementById('trStatus');if(el){el.textContent=t;el.style.color=err?'#ef8a87':''}}
+function renderTrans(){
+  const el=document.getElementById('asTrans');if(!el)return;
+  el.innerHTML=`<div class="card"><h3>🎙️ Transcription en direct</h3>
+    ${SR?'':`<div class="fb ko">Ton navigateur ne gère pas la reconnaissance vocale. Utilise <b>Google Chrome</b> ou <b>Microsoft Edge</b> (pas Firefox ni Opera).</div>`}
+    <p class="muted small">Démarre l'écoute, puis indique <b>qui parle</b> (touches 1 à 5). Ce que dit l'agent s'ajoute à « Version des faits de l'agent », ce que dit ton client à « Ce que dit ton client », et l'analyse se met à jour toute seule.</p>
+    <div id="trCtl"></div>
+    <div id="trInterim" class="small muted" style="min-height:1.4em;margin:6px 0;font-style:italic"></div>
+    <div id="trList" style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel2)"></div>
+    <details style="margin-top:10px" ${AS.trans.length?'':'open'}><summary>📥 Coller une transcription de l'application « Transcripteur RP »</summary>
+      <p class="small muted">Colle le texte copié depuis l'application. Chaque ligne est attribuée à la personne sélectionnée ci-dessus (les lignes « Moi » vont à « Moi »). Tu peux ensuite corriger qui parle ligne par ligne, puis cliquer sur « Mettre à jour les versions ».</p>
+      <textarea id="trImport" style="min-height:90px" placeholder="[19:02:11] Jeu : Nous avons interpellé l'individu à 22h56…"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn sm" id="trImportBtn">Importer ces lignes</button></div>
+    </details>
+    <div class="row" style="margin-top:8px">
+      <button class="btn sm" id="trRebuild" title="Remplace les deux versions par les lignes de la transcription">↻ Mettre à jour les versions</button>
+      <label class="inl"><input type="checkbox" id="trAuto" ${AS.autoFill?'checked':''}> Remplir automatiquement pendant l'écoute</label>
+      <button class="btn ghost sm" id="trCopy">Copier la transcription</button>
+      <button class="btn ghost sm" id="trClear">Effacer la transcription</button>
+    </div>
+    <details style="margin-top:10px"><summary>🎧 Capter le son du jeu (pas seulement ta voix)</summary>
+      <p class="small">Le site écoute le <b>micro par défaut</b>. Si tu joues au casque, il n'entend que toi. Pour qu'il entende les autres joueurs :</p>
+      <ol class="small">
+        <li><b>Le plus simple</b> : mets le son du jeu sur des haut-parleurs, le micro le captera (qualité correcte si la pièce est calme).</li>
+        <li><b>Mixage stéréo (Windows)</b> : Paramètres → Système → Son → Plus de paramètres de son → onglet Enregistrement → clic droit « Afficher les périphériques désactivés » → active <b>Mixage stéréo</b>. Puis, dans Chrome : <code>chrome://settings/content/microphone</code> → choisis « Mixage stéréo ». Le site entend alors tout ce qui sort de ton PC.</li>
+        <li><b>Sans Mixage stéréo</b> : installe <b>VB-CABLE</b> (gratuit), règle la sortie du jeu (ou de Windows) sur « CABLE Input », et dans Chrome choisis « CABLE Output » comme micro. Pour continuer à entendre le jeu : propriétés de « CABLE Output » → onglet Écouter → « Écouter ce périphérique » vers ton casque.</li>
+        <li>Pour capter <b>le jeu et ta voix</b> en même temps, utilise <b>Voicemeeter</b> (gratuit), qui mélange les deux.</li>
+      </ol>
+      <p class="small muted">La reconnaissance vocale de Chrome et d'Edge passe par Internet. Elle se coupe toute seule après un silence et redémarre automatiquement tant que l'écoute est active.</p>
+    </details></div>`;
+  document.getElementById('trAuto').onchange=e=>{AS.autoFill=e.target.checked;saveAS()};
+  document.getElementById('trImportBtn').onclick=()=>{
+    const ta=document.getElementById('trImport');let n=0;
+    ta.value.split(/\r?\n/).forEach(line=>{line=line.trim();if(!line)return;
+      const m=line.match(/^\[(\d{1,2}:\d{2}(?::\d{2})?)\]\s*(?:(Jeu|Moi|[^:]{1,30}?)\s*:\s*)?(.*)$/i);
+      let t,who=AS.who,text=line;
+      if(m){t=m[1];text=m[3];if(m[2]&&/^moi$/i.test(m[2]))who='moi'}
+      if(!t){const d=new Date();t=`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`}
+      text=cleanSpeech(text);if(text){AS.trans.push({t,who,text});n++}});
+    ta.value='';saveAS();renderTransList();toast(n+' ligne(s) importée(s) ✓');
+  };
+  document.getElementById('trRebuild').onclick=()=>{
+    AS.agentTxt=AS.trans.filter(s=>s.who==='agent').map(s=>s.text).join(' ');
+    AS.clientTxt=AS.trans.filter(s=>s.who==='client').map(s=>s.text).join(' ');
+    const a=document.getElementById('asAgent'),c=document.getElementById('asClient');if(a)a.value=AS.agentTxt;if(c)c.value=AS.clientTxt;
+    saveAS();updateAna();toast('Versions mises à jour depuis la transcription ✓');
+  };
+  document.getElementById('trCopy').onclick=()=>{const t=AS.trans.map(s=>`[${s.t}] ${whoLabel(s.who)} : ${s.text}`).join('\n');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Transcription copiée ✓'),()=>toast('Copie impossible'))};
+  document.getElementById('trClear').onclick=()=>{if(!confirmAbandon())return;AS.trans=[];saveAS();renderTransList()};
+  renderTransCtl();renderTransList();
+}
+function renderTransCtl(){
+  const el=document.getElementById('trCtl');if(!el)return;
+  el.innerHTML=`<div class="row">
+    ${LISTEN?`<button class="btn" id="trStop" style="background:var(--bad);color:#fff">⏹️ Arrêter</button>`:`<button class="btn" id="trStart" ${SR?'':'disabled'}>🎙️ Démarrer l'écoute</button>`}
+    <span class="muted small">Qui parle :</span>
+    <div class="tri">${WHO.map(w=>`<button class="${AS.who===w[0]?'on n':''}" data-who="${w[0]}" title="Touche ${w[2]}">${w[2]}. ${esc(w[0]==='agent'||w[0]==='client'?whoLabel(w[0]):w[1])}</button>`).join('')}</div>
+    <span id="trStatus" class="small muted">${LISTEN?'🔴 Écoute en cours…':''}</span></div>`;
+  const s=document.getElementById('trStart');if(s)s.onclick=recStart;
+  const t=document.getElementById('trStop');if(t)t.onclick=recStop;
+  el.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{AS.who=b.dataset.who;saveAS();renderTransCtl()});
+}
+function renderTransList(){
+  const el=document.getElementById('trList');if(!el)return;
+  const col={agent:'#ef8a87',client:'#8fb0f5',proc:'#e3c385',moi:'#7fd3a6',autre:'#97a0b5'};
+  el.innerHTML=AS.trans.length?AS.trans.map((s,i)=>`<div style="padding:4px 0;border-bottom:1px solid var(--line)" class="small"><span class="muted">${s.t}</span> <select data-tw="${i}" style="width:auto;padding:2px 4px;font-size:.8rem;color:${col[s.who]}">${WHO.map(w=>`<option value="${w[0]}" ${s.who===w[0]?'selected':''}>${esc(w[0]==='agent'||w[0]==='client'?whoLabel(w[0]):w[1])}</option>`).join('')}</select> ${esc(s.text)} <a href="#" data-td="${i}" class="muted" style="text-decoration:none">✕</a></div>`).join(''):'<p class="muted small">Rien pour l\'instant.</p>';
+  el.scrollTop=el.scrollHeight;
+  el.querySelectorAll('[data-tw]').forEach(s=>s.onchange=()=>{AS.trans[+s.dataset.tw].who=s.value;saveAS();renderTransList()});
+  el.querySelectorAll('[data-td]').forEach(a=>a.onclick=e=>{e.preventDefault();AS.trans.splice(+a.dataset.td,1);saveAS();renderTransList()});
+}
+document.addEventListener('keydown',e=>{
+  if(location.hash!=='#assistant'||e.ctrlKey||e.altKey||e.metaKey)return;
+  const tg=e.target.tagName;if(tg==='TEXTAREA'||tg==='INPUT'||tg==='SELECT')return;
+  const w=WHO.find(x=>x[2]===e.key);if(w){AS.who=w[0];saveAS();renderTransCtl()}
+});
+window.addEventListener('hashchange',()=>{if(location.hash!=='#assistant'&&LISTEN){/* on continue d'écouter en arrière-plan */}});
 
 /* ===================================================================== */
 go((location.hash||'#accueil').slice(1));
