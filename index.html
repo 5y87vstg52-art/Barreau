@@ -97,6 +97,17 @@ mark{background:rgba(201,164,92,.35);color:inherit;border-radius:3px}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal{background:var(--panel);border:1px solid var(--gold);border-radius:14px;max-width:720px;width:100%;max-height:80vh;overflow:auto;padding:20px 22px}
 .modal .t{white-space:pre-line}
+.hide{display:none!important}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;cursor:pointer;background:var(--panel2)}
+.drop:hover,.drop.over{border-color:var(--gold)}
+.chkrow{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chkrow>span{flex:1;min-width:260px;font-size:.93rem}
+.tri{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tri button{background:var(--panel2);color:var(--muted);border:0;padding:6px 10px;font:inherit;font-size:.85rem;cursor:pointer}
+.tri button+button{border-left:1px solid var(--line)}
+.tri button.on{color:#fff;background:#3a4560}.tri button.on.b{background:rgba(217,83,79,.55)}.tri button.on.g{background:rgba(76,175,125,.45)}
+.faille{border-left:4px solid var(--line);background:var(--panel2);border-radius:0 9px 9px 0;padding:9px 12px;margin:8px 0}
+.faille.f{border-color:var(--bad)}.faille.v{border-color:var(--warn)}
 footer{text-align:center;color:var(--muted);font-size:.85rem;padding:20px}
 @media (max-width:760px){.layout{grid-template-columns:1fr}.side{position:static;max-height:none}h1{font-size:1.6rem}nav button{padding:6px 8px;font-size:.86rem}}
 </style>
@@ -106,6 +117,7 @@ footer{text-align:center;color:var(--muted);font-size:.85rem;padding:20px}
   <div class="logo" data-go="accueil">⚖️ Barreau RP · San Andreas</div>
   <nav id="nav">
     <button data-go="accueil">Accueil</button>
+    <button data-go="assistant">🧭 Assistant</button>
     <button data-go="simulation">Comparution</button>
     <button data-go="objections">Objections</button>
     <button data-go="livret">Livret des peines</button>
@@ -173,7 +185,7 @@ function peineTxt(p){const a=[];if(p.min)a.push(p.min+' min de détention');if(p
 /* ========================================================================
    ROUTAGE
    ======================================================================== */
-const routes={accueil:renderAccueil,simulation:renderSimIntro,objections:renderObjections,livret:renderLivret,textes:renderTextes,fiches:renderFiches};
+const routes={accueil:renderAccueil,assistant:renderAssistant,simulation:renderSim,objections:renderObjections,livret:renderLivret,textes:renderTextes,fiches:renderFiches};
 function go(r){if(!routes[r])r='accueil';document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===r));if(location.hash!=='#'+r)history.replaceState(null,'','#'+r);window.scrollTo(0,0);routes[r]()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t){e.preventDefault();go(t.dataset.go)}});
 
@@ -187,7 +199,7 @@ function renderAccueil(){
   <section class="hero">
     <h1>Entraîne-toi à défendre, même commis d'office.</h1>
     <p class="muted">Un dossier tombe, tu as 15 minutes avec ton client (${ref('C.P.P.','4303','C.P.P. art. 4303')}), puis c'est la comparution au poste : les agents donnent leur version devant le Procureur, tu les interroges et tu défends ton client. Repère les vices de procédure, pose les bonnes questions, réponds au Procureur et plaide. Tout est basé sur le <b>Guide de la justice de San Andreas</b>.</p>
-    <div class="row" style="margin-top:14px"><button class="btn" data-go="simulation">⚖️ Lancer une comparution</button><button class="btn ghost" data-go="objections">Entraînement objections</button><button class="btn ghost" data-go="livret">Livret des peines</button></div>
+    <div class="row" style="margin-top:14px">${(SIM||loadSim())&&!(SIM||loadSim()).saved?`<button class="btn" data-go="simulation">▶️ Reprendre l'affaire en cours</button>`:`<button class="btn" data-go="simulation">⚖️ Lancer une comparution</button>`}<button class="btn ghost" data-go="objections">Entraînement objections</button><button class="btn ghost" data-go="livret">Livret des peines</button></div>
   </section>
   <div class="grid">
     <div class="card"><div class="muted small">Comparutions jouées</div><div class="stat">${st.parties}</div></div>
@@ -195,6 +207,7 @@ function renderAccueil(){
     <div class="card"><div class="muted small">Meilleur score</div><div class="stat">${st.best}%</div></div>
     <div class="card"><div class="muted small">Objections réussies</div><div class="stat">${st.objOk}/${st.obj}</div></div>
   </div>
+  <div class="card"><h3>🧭 Nouveau : l'assistant de comparution</h3><p class="muted">Pour une vraie comparution sur le serveur, colle la capture du dossier Discord. L'assistant lit les chefs d'accusation, vérifie les délais (Miranda, avocat, Procureur, garde à vue) et t'aide à trouver les failles.</p><button class="btn" data-go="assistant">Ouvrir l'assistant</button></div>
   <div class="card"><h3>Ce qui est chargé</h3>
     <p class="muted">${LIVRET.length} infractions au livret des peines · ${DATA.codes.length} codes et constitutions (${nbArts} articles) · ${DATA.armes.length} armes réglementées · ${DATA.decrets.length} décrets · niveaux d'état d'urgence.</p>
     <p class="muted small">Astuce : partout sur le site, les références soulignées (ex. ${ref('C.P.P.','3102')}) s'ouvrent au clic pour lire le texte exact.</p>
@@ -476,6 +489,20 @@ const FOND=['temoin','alibi','legitime'];
 let SIM=null;
 const PH_POSTE=[['dossier','Dossier'],['entretien','Entretien'],['agents','Comparution au poste'],['plea','Proposition'],['debats','Échanges'],['plaidoirie','Plaidoirie'],['verdict','Décision']];
 const PH_TRIB=[['dossier','Dossier'],['entretien','Entretien'],['agents','Comparution au poste'],['debats','Audience au tribunal'],['plaidoirie','Plaidoirie'],['verdict','Verdict']];
+/* ---- Sauvegarde de la comparution en cours (onglets, rechargement) ---- */
+function saveSim(){
+  if(!SIM){try{localStorage.removeItem('brp_sim')}catch(e){}return}
+  const o={...SIM,charges:SIM.charges.map(c=>c.i),failles:SIM.failles.map(f=>f.id),att:SIM.att.map(a=>a.id),
+    found:[...SIM.found],revealed:[...SIM.revealed],agentAdmit:[...SIM.agentAdmit],debWin:[...SIM.debWin]};
+  LS.set('brp_sim',o);
+}
+function loadSim(){
+  const o=LS.get('brp_sim',null);if(!o||!o.phases)return null;
+  try{return{...o,charges:o.charges.map(i=>LIVRET[i]),failles:o.failles.map(id=>FAILLES.find(f=>f.id===id)).filter(Boolean),att:o.att.map(id=>ATTENUANTES.find(a=>a.id===id)).filter(Boolean),
+    found:new Set(o.found),revealed:new Set(o.revealed),agentAdmit:new Set(o.agentAdmit),debWin:new Set(o.debWin)}}catch(e){return null}
+}
+function abandonSim(){SIM=null;saveSim();renderSimIntro()}
+function renderSim(){if(!SIM)SIM=loadSim();if(SIM)simRender();else renderSimIntro()}
 function renderSimIntro(){
   const fams=[['','Aléatoire'],['41-45','Atteintes aux personnes'],['51','Atteintes aux biens (vols, braquages…)'],['61','Armes'],['71-75','Autorité & justice'],['81','Stupéfiants'],['91-93','Économique'],['101-103','Route, mer, air']];
   $app.innerHTML=`
@@ -488,7 +515,7 @@ function renderSimIntro(){
     </div>
     <button class="btn" id="startSim">Recevoir le dossier</button>
   </div>`;
-  document.getElementById('startSim').onclick=()=>{SIM=genCase(document.getElementById('simFam').value,+document.getElementById('simDiff').value,document.getElementById('simMode').value);simRender()};
+  document.getElementById('startSim').onclick=()=>{SIM=genCase(document.getElementById('simFam').value,+document.getElementById('simDiff').value,document.getElementById('simMode').value);saveSim();simRender()};
 }
 function inFam(l,f){if(!f)return true;if(l.code!=='C.P.')return false;const n=Math.floor(parseInt(l.num)/100);const[a,b]=f.split('-').map(Number);return n>=a&&n<=(b||a)}
 function genCase(fam,diff,mode){
@@ -533,7 +560,8 @@ function genCase(fam,diff,mode){
   return x;
 }
 const addScore=(p,m)=>{SIM.score+=p;SIM.max+=m};
-const simHeader=()=>`<div class="steps">${SIM.phases.map((p,i)=>`<span class="${i===SIM.phase?'on':i<SIM.phase?'done':''}">${i+1}. ${p[1]}</span>`).join('')}</div>`;
+const simHeader=()=>{saveSim();return `<div class="row" style="justify-content:space-between;align-items:flex-start"><div class="steps">${SIM.phases.map((p,i)=>`<span class="${i===SIM.phase?'on':i<SIM.phase?'done':''}">${i+1}. ${p[1]}</span>`).join('')}</div>${SIM.saved?'':`<button class="btn ghost sm" onclick="if(confirmAbandon())abandonSim()">Abandonner l'affaire</button>`}</div>`};
+let _abandonArmed=0;function confirmAbandon(){const now=Date.now();if(now-_abandonArmed<4000)return true;_abandonArmed=now;toast('Clique encore une fois pour confirmer');return false}
 const chargesHTML=()=>`<div style="overflow:auto"><table><tr><th>Article</th><th>Infraction</th><th>Classe</th><th>Amende</th><th>Détention</th></tr>${SIM.charges.map(c=>`<tr><td>${livretRef(c)}</td><td><b>${esc(c.titre)}</b>${c.zone?` <span class="tag">${esc(c.zone)}</span>`:''}${c.tribunal?' <span class="tag red">Tribunal</span>':''}</td><td class="small">${esc(c.classe)}</td><td>${esc(c.amendeTxt)}</td><td>${c.min?c.min+' min':'—'}</td></tr>`).join('')}</table></div>`;
 const known=f=>SIM.found.has(f.id)||SIM.revealed.has(f.id);
 /* Au poste, on s'adresse au Procureur ; au tribunal, au juge */
@@ -567,7 +595,7 @@ function phaseDossier(){
     document.getElementById('fb').innerHTML=`<div class="fb ${pts>=max?'ok':pts>0?'mid':'ko'}"><b>${pts}/${max} pts.</b> ${none?'Aucune irrégularité visible dans les pièces cette fois. ':''}Sous chaque pièce figure la règle qui s'applique (clique sur l'article pour le lire).</div>
       ${s.failles.some(f=>!s.pieces.some(p=>p.faille===f.id))?`<p class="muted small">💡 Certaines failles ne se voient pas dans le dossier : ton client ou les agents peuvent te les révéler.</p>`:''}
       <button class="btn" id="n">Aller voir le client →</button>`;
-    this.remove();document.getElementById('n').onclick=nextPhase;
+    s.phase++;saveSim();this.remove();document.getElementById('n').onclick=simRender;
   };
 }
 function phaseEntretien(){
@@ -624,7 +652,7 @@ function phaseAgents(){
     if(s.mode==='trib'){
       document.getElementById('zone').innerHTML=`<div class="speech proc"><b>${esc(s.proc)} :</b> Au vu de la nature des faits, cette affaire relève du tribunal. Je ne peux pas statuer moi-même : je transmets le dossier d'accusation au juge, qui organisera une audience contradictoire (${ref('C.P.P.','4204')}).</div>
        <p class="muted small">Tout ce que tu as obtenu des agents pourra être utilisé à l'audience.</p><button class="btn" id="n2">Audience au tribunal →</button>`;
-      document.getElementById('n2').onclick=nextPhase;
+      s.phase++;saveSim();document.getElementById('n2').onclick=simRender;
     } else nextPhase();
   };
 }
@@ -653,15 +681,17 @@ function phasePlea(){
     document.querySelectorAll('[data-p]').forEach(z=>{z.disabled=true;if(z.dataset.p===best)z.classList.add('best');else if(z===b)z.classList.add(pts?'okc':'wrong')});
     s.log.push(`Proposition : ${({a:'acceptée',b:'négociation',c:'abandon des poursuites demandé',d:'contestation'})[p]} (${pts}/3).`);
     document.getElementById('fb').innerHTML=`<div class="fb ${pts===3?'ok':pts?'mid':'ko'}"><b>${pts}/3.</b> ${msg}</div><button class="btn" id="n">${p==='a'?'Voir la décision →':'Échanges avec le Procureur →'}</button>`;
-    document.getElementById('n').onclick=()=>p==='a'?goPhase('verdict'):nextPhase();
+    s.phase=p==='a'?s.phases.findIndex(z=>z[0]==='verdict'):s.phase+1;saveSim();
+    document.getElementById('n').onclick=simRender;
   });
 }
 function buildDebats(){
   const s=SIM;
   const fr=s.failles.map(f=>({proc:f.proc,best:f.best(s),ok:f.ok,bad:f.bad,fb:`Moyen : ${f.nom}.`+(known(f)?'':" Tu ne pouvais le savoir qu'en lisant bien le dossier ou en posant la bonne question à ton client ou aux agents."),refs:f.refs,faille:f.id}));
   const g=shuffle(PROC_GEN.filter(p=>!p.cond||p.cond(s)));
-  if(s.plea==='b'){const peine=g.filter(p=>['recidive','cumul','double'].includes(p.id));return shuffle([...peine,...fr]).slice(0,3)}
-  return shuffle([...fr.slice(0,2),...g.slice(0,Math.max(1,3-Math.min(2,fr.length)))]).slice(0,3);
+  const fix=r=>({...r,proc:typeof r.proc==='function'?r.proc(s):r.proc,best:typeof r.best==='function'?r.best(s):r.best,cond:undefined});
+  if(s.plea==='b'){const peine=g.filter(p=>['recidive','cumul','double'].includes(p.id));return shuffle([...peine,...fr]).slice(0,3).map(fix)}
+  return shuffle([...fr.slice(0,2),...g.slice(0,Math.max(1,3-Math.min(2,fr.length)))]).slice(0,3).map(fix);
 }
 function phaseDebats(){
   const s=SIM;if(!s.debats)s.debats=buildDebats();const r=s.debats[s.debIdx];if(!r)return nextPhase();
@@ -684,7 +714,8 @@ function phaseDebats(){
     s.log.push(`Échange ${s.debIdx+1} : ${pts}/3.`);
     const admit=r.faille&&s.agentAdmit.has(r.faille)?' <b>Bonus :</b> l\'agent l\'a reconnu devant le Procureur, ton argument est imparable.':'';
     document.getElementById('fb').innerHTML=`<div class="fb ${pts===3?'ok':pts?'mid':'ko'}"><b>${pts}/3.</b> ${esc(r.fb)}${k==='best'?admit:''}<br><span class="small">Textes : ${refs(r.refs)}</span></div><button class="btn" id="n">${s.debIdx+1<s.debats.length?'Échange suivant →':'Passer à la plaidoirie →'}</button>`;
-    document.getElementById('n').onclick=()=>{s.debIdx++;phaseDebats();window.scrollTo(0,0)};
+    s.debIdx++;saveSim();
+    document.getElementById('n').onclick=()=>{phaseDebats();window.scrollTo(0,0)};
   });
 }
 function phasePlaidoirie(){
@@ -705,7 +736,7 @@ function phasePlaidoirie(){
     <li>Demande précise : ${poste?'classement sans suite, sinon':'relaxe, sinon'} peine réduite, probation ou TIG (C.P. 3401-3402)</li>
     <li>Remercier</li></ol></details>`;
   const ta=document.getElementById('plaid'),wc=document.getElementById('wc');
-  const upd=()=>{const n=ta.value.trim().split(/\s+/).filter(Boolean).length;wc.textContent=n+' mot'+(n>1?'s':'');s.plaidoirie=ta.value};ta.oninput=upd;upd();
+  const upd=()=>{const n=ta.value.trim().split(/\s+/).filter(Boolean).length;wc.textContent=n+' mot'+(n>1?'s':'');s.plaidoirie=ta.value;saveSim()};ta.oninput=upd;upd();
   document.getElementById('val').onclick=()=>{if(ta.value.trim().split(/\s+/).length<15){toast('Développe un peu plus.');return}s.analyse=analyser(ta.value);addScore(s.analyse.pts,s.analyse.max);nextPhase()};
 }
 function analyser(txt){
@@ -757,7 +788,7 @@ function phaseVerdict(){
     <ul class="cklist">${s.analyse.items.map(i=>`<li class="${i.ok?'y':''}">${esc(i.label)}${!i.ok&&i.hint?` <span class="muted small">— ${esc(i.hint)}</span>`:''}</li>`).join('')}</ul>
     ${s.failles.length?`<details><summary>Formulations modèles pour ce dossier</summary>${s.failles.map(f=>`<p class="quote">« ${esc(addr(f.best(s)))} »</p>`).join('')}</details>`:''}</div>`:''}
   <div class="row"><button class="btn" id="again">Nouvelle affaire</button><button class="btn ghost" data-go="fiches">Revoir les fiches</button></div>`;
-  document.getElementById('again').onclick=()=>{SIM=null;renderSimIntro()};
+  document.getElementById('again').onclick=abandonSim;
 }
 
 /* ========================================================================
@@ -947,6 +978,362 @@ function renderFiches(){
     <li>Invoquer un « vice » qui n'en est pas un (fouille après arrestation, droits lus en 10 min…) : tu perds ta crédibilité.</li>
     <li>Objecter à tout, ou insulter les agents ou le Procureur (attention à l'outrage à magistrat, ${ref('C.P.','7306')}).</li>
     <li>Oublier la demande finale.</li><li>Parler comme dans la rue.</li></ul></details>`;
+}
+
+/* ========================================================================
+   ASSISTANT COMPARUTION (analyse d'un dossier réel)
+   ======================================================================== */
+const AS_DEFAULT=()=>({raw:'',fields:{prenom:'',nom:'',poste:'',agent:'',avocat:'',hArr:'',hDroits:'',msgDate:'',msgTime:''},motifs:[],agentTxt:'',clientTxt:'',autres:'',chk:{},att:{},jours:'',moi:LS.get('brp_moi','')});
+let AS=LS.get('brp_assist',null)||AS_DEFAULT();
+const saveAS=()=>LS.set('brp_assist',AS);
+
+/* ---------- Lecture du texte du dossier ---------- */
+const parseHM=s=>{const m=String(s||'').match(/(\d{1,2})\s*[hH:]\s*(\d{2})/);return m?(+m[1])*60+(+m[2]):null};
+const fmtHM=m=>m==null?'—':hm(((m%1440)+1440)%1440);
+function parseDossier(raw){
+  const lines=raw.split(/\r?\n/).map(l=>l.replace(/[\u200b\u00a0]/g,' ').trim()).filter(Boolean);
+  const f={prenom:'',nom:'',poste:'',agent:'',avocat:'',hArr:'',hDroits:'',msgDate:'',msgTime:''};
+  const val=l=>l.replace(/^[^:：]*[:：]\s*/,'').replace(/@\S+.*$/,'').trim();
+  let motifs=[],inMotifs=false;
+  const FIELD=/(^|\s)(pr[ée]n[o0]m|n[o0][mn]\s*:|poste\s*:|agent|avocat|heure|date\s*:|lieu\s*:|matricule|t[ée]l\s*:)/i;
+  for(const l0 of lines){
+    const l=l0.replace(/^[^A-Za-zÀ-ÿ0-9@]+/,'');const n=norm(l);
+    const d=l0.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(?:à\s*)?(\d{1,2})[:h](\d{2})/);
+    if(d&&!f.msgTime){f.msgDate=`${d[3]}-${pad(d[2])}-${pad(d[1])}`;f.msgTime=`${pad(d[4])}:${d[5]}`}
+    const d2=n.match(/(aujourd.?hui|hier)\s*a\s*(\d{1,2})[:h](\d{2})/);
+    if(d2&&!f.msgTime){const dt=new Date();if(d2[1]==='hier')dt.setDate(dt.getDate()-1);f.msgDate=dt.toISOString().slice(0,10);f.msgTime=`${pad(d2[2])}:${d2[3]}`}
+    if(/^motifs?\b/.test(n)){inMotifs=true;const rest=val(l);if(rest&&/[:：]/.test(l))motifs.push(...rest.split(/[,;\/]| - /));continue}
+    if(inMotifs){
+      if(FIELD.test(n)||/^@/.test(l0)||/^(procureur|lsc)/.test(n)){inMotifs=false}
+      else{if(l.length>=3)motifs.push(l);continue}
+    }
+    const g=re=>{const m=l.match(re);return m?m[1].replace(/@\S+.*$/,'').trim():null};
+    let v;
+    if((v=g(/pr[ée]n[o0]m\s*[:：]\s*(.*)/i))!=null)f.prenom=v;
+    else if((v=g(/\bn[o0][mn]\s*[:：]\s*(.*)/i))!=null)f.nom=v;
+    else if((v=g(/\bposte\s*[:：]\s*(.*)/i))!=null)f.poste=v;
+    else if((v=g(/\bagent[^:：]*[:：]\s*(.*)/i))!=null)f.agent=v;
+    else if(/\bavocat/i.test(l))f.avocat=/oui/i.test(l)?'Oui':/non/i.test(l)?'Non':val(l);
+    else if(/arrestation|interpellation|menott/i.test(n)&&/heure|h\d|\d+\s*h/.test(n))f.hArr=fmtHM(parseHM(l));
+    else if(/droit|miranda/.test(n)&&parseHM(l)!=null)f.hDroits=fmtHM(parseHM(l));
+  }
+  if(f.msgDate){const dd=Math.abs(new Date(f.msgDate)-new Date(new Date().toDateString()))/864e5;if(!(dd<=3))f.msgDate=new Date().toISOString().slice(0,10)}
+  if(f.avocat&&/oui/i.test(f.avocat))f.avocat='Oui';else if(f.avocat&&/non/i.test(f.avocat))f.avocat='Non';
+  motifs=motifs.map(m=>m.replace(/^[-•*·>\s]+/,'').replace(/\s+/g,' ').trim()).filter(m=>m.length>=3&&!/^@/.test(m));
+  return{fields:f,motifs};
+}
+
+/* ---------- Correspondance motif → livret ---------- */
+const AGENT_RE=/\b(agent|polic\w*|lspd|bcso|sahp|ems|officier|fonctionnaire|service public|fdo|ldo|sheriff|depute|ranger)/;
+const RULES=[
+ [/vitesse/,m=>{const ns=(m.match(/\d+/g)||[]).map(Number).filter(x=>x>=10&&x<=300);const mx=Math.max(0,...ns);
+   if(/(superieur|plus de|>|\+)/.test(m)&&mx>=60)return'CR. 3204';if(ns.includes(40)&&ns.includes(60))return'CR. 3203';if(ns.includes(20)&&ns.includes(40))return'CR. 3202';
+   if(/(inferieur|moins)/.test(m))return'CR. 3201';if(mx>60)return'CR. 3204';if(mx>40)return'CR. 3203';if(mx>20)return'CR. 3202';if(mx)return'CR. 3201';return null}],
+ [/viol\b/,()=>'CP. 4203'],[/agression sexuelle/,()=>'CP. 4202'],[/harcelement sexuel/,()=>'CP. 4407'],
+ [/drogue|stup|weed|cannabis|coke|cocaine|meth|pochon|beuh|heroine|ecstasy|lsd|opium/,m=>/vente|vend|deal/.test(m)?'CP. 8104':/trafic|transport|product|import|fabric/.test(m)?'CP. 8105':/consom|fum/.test(m)?'CP. 8106':'CP. 8103'],
+ [/conduite sous|emprise|alcool|ivre|alcoolis/,m=>/conduite|volant|vehicule/.test(m)?'CP. 10103':'CP. 7402'],
+ [/tentative d.?homicide|tentative de meurtre/,()=>'CP. 4504'],[/homicide involontaire/,()=>'CP. 4502'],[/assassinat/,()=>'CP. 4503'],[/homicide|meurtre/,()=>'CP. 4501'],
+ [/torture/,()=>'CP. 4107'],[/barbarie/,()=>'CP. 4106'],
+ [/otage/,m=>/rancon/.test(m)?'CP. 4303':'CP. 4302'],[/enlevement|sequestr|kidnap/,()=>'CP. 4301'],
+ [/braquage|braqu|hold.?up/,m=>({a:'CP. 5102',t:/train/.test(m)?/train/:/bijout|yacht/.test(m)?/bijouterie/:/human|labs|patronal/.test(m)?/human/:/fleeca|convoi/.test(m)?/fleeca/:/pacific|central/.test(m)?/pacific/:/superette/})],
+ [/violence|agression|coups?\b|frapp|tabass|bagarre/,m=>{const ag=AGENT_RE.test(m);if(/arme a feu|tir|pistolet|flingue|feu/.test(m))return ag?'CP. 4105.1':'CP. 4105';if(/couteau|arme blanche|batte|machette|lame/.test(m))return ag?'CP. 4104.1':'CP. 4104';return ag?'CP. 4103.1':'CP. 4103'}],
+ [/usurpation/,()=>'CP. 7301'],
+ [/refus.{0,6}ident/,()=>'CP. 7102'],
+ [/course.?poursuite|fuite (a pied|en vehicule|devant|lors)|fuir (la|les) (police|agents)/,()=>({a:'CP. 7101',conf:'probable'})],
+ [/rebellion|resistance/,()=>({a:'CP. 7302',conf:'probable'})],
+ [/\bfeux?\b|feu rouge/,()=>'CR. 3304'],
+ [/refus d.?ob|obtemp|obei/,()=>'CP. 7101'],
+ [/fuite/,()=>'CP. 7103'],
+ [/evasion/,m=>/tentative/.test(m)?'CP. 7106.1':'CP. 7106'],
+ [/course/,()=>'CP. 10104'],
+ [/conduite dangereuse|conduite a risque|conduite imprudente/,()=>'CP. 10102'],
+ [/navigation dangereuse/,()=>'CP. 10202'],[/pilotage dangereux/,()=>'CP. 10302'],
+ [/sans permis/,m=>/naviga|bateau/.test(m)?'CP. 10201':/pilot|avion|helico|aeronef/.test(m)?'CP. 10301':/chasse/.test(m)?'CEnv. 4201':/peche/.test(m)?'CEnv. 4203':'CP. 10101'],
+ [/mise en danger/,()=>'CP. 4102'],
+ [/menace|intimid/,()=>'CP. 4108'],
+ [/insult|injur|outrage/,m=>/magistrat|juge|procureur/.test(m)?'CP. 7306':AGENT_RE.test(m)?{a:'CP. 4404.1',conf:/outrage/.test(m)?'probable':'sure'}:'CP. 4404'],
+ [/gilet|pare.?balle|kevlar/,()=>'CP. 6104'],
+ [/ppa|permis de port/,()=>'CP. 6101'],
+ [/exhib.*arme/,()=>'CP. 6102'],
+ [/arme blanche|couteau/,()=>'CP. 6103.1'],
+ [/trafic d.?arme/,()=>'CP. 6105'],
+ [/usage.*arme|tir en|coup de feu|tirs?\b/,()=>'CP. 6108'],
+ [/arme/,()=>'CP. 6103.2'],
+ [/recel/,()=>'CP. 5104'],[/cambriol/,()=>'CP. 5103'],[/extorsion|racket/,()=>'CP. 5105'],
+ [/degrad|vandal|casse|destruction de bien/,()=>'CP. 5108'],
+ [/propriete privee|intrusion/,()=>'CP. 5107'],
+ [/(^|\s)vol(\b|e\b|s\b)/,()=>'CP. 5101'],
+ [/entrave/,m=>/circulation/.test(m)?'CR. 3301':'CP. 7302'],
+ [/obstruction/,()=>'CP. 7201'],[/corruption/,()=>'CP. 7303'],[/usurpation/,()=>'CP. 7301'],[/faux/,()=>'CP. 7202'],[/parjure/,()=>'CP. 7203'],
+ [/argent|cash|liquide|especes/,m=>/non.?declar/.test(m)?'CP. 9101':'CP. 9102'],
+ [/blanchi/,()=>'CP. 9105'],[/fraude/,()=>'CP. 9103'],
+ [/trouble.*ordre|tapage/,()=>'CP. 7404'],[/ivresse/,()=>'CP. 7402'],[/harcel/,()=>'CP. 4402'],
+ [/plaque|immatric/,m=>/faus|faux|usurp/.test(m)?'CP. 10105':'CR. 3101'],
+ [/controle judiciaire/,()=>'CP. 7105'],[/manifest/,()=>'CP. 7405'],[/non.?assistance/,()=>'CP. 4101'],
+ [/convocation/,()=>'CP. 7104'],[/appel abusif/,()=>'CP. 7403'],[/feu rouge|panneau|stop\b/,()=>'CR. 3304'],[/sens interdit/,()=>'CR. 3306']
+];
+function bigrams(s){s=' '+s+' ';const o=new Map();for(let i=0;i<s.length-1;i++){const b=s.slice(i,i+2);o.set(b,(o.get(b)||0)+1)}return o}
+function dice(a,b){const A=bigrams(a),B=bigrams(b);let inter=0,ta=0,tb=0;A.forEach(v=>ta+=v);B.forEach(v=>tb+=v);A.forEach((v,k)=>{if(B.has(k))inter+=Math.min(v,B.get(k))});return 2*inter/Math.max(1,ta+tb)}
+function findLivret(key){if(!key)return -1;const k=typeof key==='string'?{a:key}:key;const l=LIVRET.find(z=>z.art===k.a&&(!k.t||k.t.test(norm(z.titre))));return l?l.i:-1}
+function matchMotif(txt){
+  const m=norm(txt).replace(/[’']/g,"'");
+  for(const[re,fn]of RULES){if(re.test(m)){const k=fn(m);const i=findLivret(k);if(i>=0)return{sel:i,conf:(k&&k.conf)||'sure'}}}
+  let best=-1,bs=0;LIVRET.forEach(l=>{const s=dice(m,norm(l.titre));if(s>bs){bs=s;best=l.i}});
+  return{sel:bs>=0.35?best:null,conf:bs>=0.6?'probable':'doute'};
+}
+
+/* ---------- Conseils par infraction (éléments que l'accusation doit prouver) ---------- */
+const CHARGE_TIPS={
+ 'CP. 7101':{p:["L'ordre donné était-il légal ?","L'agent était-il identifiable comme tel (uniforme, gyrophare, sirène) ?","Le refus était-il volontaire : ton client a-t-il pu voir ou entendre l'ordre ?"],q:"Comment avez-vous signifié à mon client l'ordre de s'arrêter, et étiez-vous identifiable comme agent ?"},
+ 'CP. 10102':{p:["Il faut une conduite « manifestement » dangereuse : quels faits précis ?","Autrui a-t-il réellement été exposé à un risque immédiat de mort ou de blessure grave ?","Ce chef ne fait-il pas doublon avec l'excès de vitesse ? Demande sur quels faits distincts repose chaque chef."],q:"Quelles personnes ont été concrètement mises en danger par la conduite de mon client ?"},
+ 'CR':{p:["Comment la vitesse a-t-elle été mesurée (radar ou estimation à vue) ?","Quelle était la vitesse maximale autorisée à cet endroit ?","Infraction du Code de la route (classe 0) : amende uniquement, pas de détention."],q:"Avec quel moyen avez-vous mesuré la vitesse de mon client ?"},
+ 'CP. 8103':{p:["Quantité exacte ? En dessous de 6 unités : simple saisie, aucune poursuite pénale (art. 8103).","La drogue a-t-elle été trouvée lors d'une fouille légale (C.P.P. 2302, 2303) ?","Saisie et mise sous scellé correctement faites ?"],q:"Combien d'unités exactement ont été saisies, et dans quel cadre légal la fouille a-t-elle eu lieu ?"},
+ 'CP. 8104':{p:["La vente a-t-elle été constatée (échange contre un bien) ou est-elle supposée ?"],q:"Avez-vous constaté vous-même un échange entre mon client et un acheteur ?"},
+ 'CP. 8105':{p:["Trafic : cadre organisé et au moins 50 pochons (art. 8105). Quelle quantité ?"],q:"Quelle quantité exacte a été saisie ?"},
+ 'CP. 4103':{p:["Atteinte volontaire à l'intégrité physique : blessure constatée (EMS, certificat) ?","Qui a commencé ? Légitime défense possible (C.P. 2201-2203) ?","Victime identifiée, plainte ?"],q:"Avez-vous constaté vous-même les coups, et une blessure a-t-elle été médicalement constatée ?"},
+ 'CP. 4103.1':{p:["L'agent était-il dans l'exercice de ses fonctions et identifiable ?","Blessure constatée ?","La force utilisée par les agents était-elle proportionnée (C.P.P. 2203) ? Le client a-t-il pu réagir à une force excessive ?"],q:"À quel moment exactement mon client vous a-t-il porté atteinte, et avez-vous été blessé ?"},
+ 'CP. 4104':{p:["L'arme a-t-elle été retrouvée et saisie ?","Blessure constatée ?"],q:"L'arme a-t-elle été retrouvée et placée sous scellé ?"},
+ 'CP. 4105':{p:["Usage, menace immédiate ou tir d'une arme à feu : lequel exactement ?","Arme retrouvée ? Résidus de tir ?"],q:"L'arme a-t-elle été retrouvée sur mon client ?"},
+ 'CP. 7103':{p:["Il faut un dommage ou un danger causé AVANT le départ (art. 7103).","Ne pas confondre avec le refus d'obtempérer."],q:"Quel dommage ou quel danger mon client a-t-il causé avant de quitter les lieux ?"},
+ 'CP. 7102':{p:["Le contrôle était-il légalement justifié (C.P.P. 2101) ? Sinon, le refus d'identification tombe."],q:"Sur quel fait objectif reposait le contrôle d'identité ?"},
+ 'CP. 6101':{p:["L'arme était-elle soumise à autorisation (voir Réglementation des armes) ?","Le client avait-il un PPA valide ?"],q:"De quelle arme précisément s'agit-il ?"},
+ 'CP. 6103.2':{p:["L'arme est-elle prohibée ou non enregistrée ? Vérifie la réglementation des armes."],q:"L'arme était-elle enregistrée ? De quel modèle s'agit-il ?"},
+ 'CP. 6103.1':{p:["Arme blanche prohibée ou soumise à autorisation ? Motif légitime (outil de travail…) ?"],q:"De quel objet s'agit-il exactement ?"},
+ 'CP. 9102':{p:["Plus de 6 000 $ en liquide ? Le client a-t-il des justificatifs (restitution possible) ?"],q:"Quel montant exact a été saisi ?"},
+ 'CP. 4404.1':{p:["Quels propos exactement ? Tenus pendant l'exercice des fonctions ?"],q:"Quels mots exacts mon client a-t-il prononcés ?"},
+ 'CP. 5101':{p:["Le bien appartenait-il à autrui ? Intention frauduleuse ?"],q:"Comment savez-vous que ce bien n'appartenait pas à mon client ?"},
+ 'CP. 5104':{p:["Le client savait-il que le bien provenait d'une infraction (« sciemment ») ?"],q:"Qu'est-ce qui prouve que mon client connaissait l'origine du bien ?"},
+ 'CP. 10103':{p:["Dépistage réalisé ? Taux d'au moins 0,5 g/L ?"],q:"Un dépistage a-t-il été réalisé, avec quel résultat ?"},
+ 'CP. 4102':{p:["Risque immédiat de mort ou de blessure grave pour une personne précise ?"],q:"Quelle personne a été exposée à un risque immédiat ?"},
+ 'CP. 4108':{p:["Quels propos exactement ? Dans le but de contraindre autrui ?"],q:"Quels mots exacts ont été prononcés, et devant qui ?"},
+ 'CP. 5102':{p:["Violence, menace ou arme pour soustraire le bien ?","Rôle exact du client (auteur, guetteur, chauffeur…) ?","Identification certaine (masque, tenue) ?"],q:"Comment avez-vous identifié mon client parmi les auteurs ?"},
+ 'CP. 7302':{p:["L'action des services publics était-elle légale ? L'entrave était-elle volontaire ?"],q:"Quel acte précis de mon client a entravé votre intervention ?"}
+};
+const tipsFor=l=>CHARGE_TIPS[l.art]||(l.code==='C.R.'?CHARGE_TIPS.CR:null);
+
+/* ---------- Check-list (réponses : oui / non / ?) ---------- */
+const CHECKS=[
+ {id:'controle',q:"Le contrôle initial reposait-il sur un fait objectif (infraction constatée, appel, signalement) ?",bad:'non',nom:"Contrôle sans soupçon raisonnable",refs:[['C.P.P.','2101']],dire:"le contrôle de mon client ne reposait sur aucun soupçon raisonnable fondé sur des faits objectifs, comme l'exige l'article 2101 du C.P.P. ; tout ce qui en découle doit être écarté",ask:"Sur quel fait précis et objectif vous êtes-vous fondé pour contrôler mon client ?"},
+ {id:'fouille',q:"Y a-t-il eu une fouille (au-delà d'une simple palpation) ?",info:true},
+ {id:'fouilleBase',dep:'fouille',q:"Cette fouille avait-elle une base légale : arrestation déjà effective, garde à vue, marquage K9, consentement, mandat, état d'urgence ?",bad:'non',nom:"Fouille sans mandat hors des exceptions légales",refs:[['C.P.P.','2302'],['C.P.P.','2303']],dire:"la fouille a été réalisée sans mandat et hors de toute exception prévue par l'article 2303 du C.P.P. ; au regard de l'article 2302, les éléments ainsi obtenus doivent être écartés",ask:"Au moment de la fouille, mon client était-il en état d'arrestation ? Avait-il donné son consentement ?"},
+ {id:'fouilleSexe',dep:'fouille',q:"Fouille par un agent de sexe opposé, sans accord, alors qu'un agent du même sexe était disponible ?",bad:'oui',nom:"Fouille par un agent de sexe opposé sans accord",refs:[['C.P.P.','2304']],dire:"la fouille a été réalisée par un agent de sexe opposé sans l'accord de l'intéressé(e), en violation de l'article 2304 du C.P.P.",ask:"Un agent du même sexe était-il disponible pour la fouille ?"},
+ {id:'mirandaComplet',q:"Les 5 éléments des droits Miranda ont-ils été notifiés (silence, retenu contre lui, boire/manger, avocat, avocat commis d'office) ?",bad:'non',nom:"Notification des droits incomplète",refs:[['C.P.P.','3101'],['C.P.P.','3102']],dire:"la notification des droits Miranda était incomplète au regard de l'article 3101 du C.P.P. ; les déclarations de mon client sont donc irrecevables (article 3102)",ask:"Pouvez-vous répéter mot pour mot les droits que vous avez notifiés à mon client ?"},
+ {id:'avocat',q:"Le client a-t-il demandé un avocat sans que personne ne soit contacté (et a été auditionné quand même) ?",bad:'oui',nom:"Demande d'avocat ignorée",refs:[['C.P.P.','3104'],['C.P.P.','4301'],['C.P.P.','3102']],dire:"mon client a demandé l'assistance d'un avocat et personne n'a été contacté, en violation des articles 3104 et 4301 du C.P.P. ; ses déclarations sont irrecevables",ask:"À quel moment mon client a-t-il demandé un avocat, et qui avez-vous contacté ?"},
+ {id:'medecin',q:"Le client a-t-il demandé un médecin (ou était-il blessé) sans être pris en charge ?",bad:'oui',nom:"Demande de médecin ignorée",refs:[['C.P.P.','3101'],['C.P.P.','3101.2']],dire:"mon client a demandé à être examiné par un médecin, comme le prévoit l'article 3101 du C.P.P., sans aucune suite ; les agents sont pourtant responsables de sa santé (article 3101.2)",ask:"Mon client a-t-il demandé un médecin pendant sa garde à vue ? Qu'avez-vous fait ?"},
+ {id:'force',q:"L'usage de la force par les agents était-il disproportionné (coups, tir, plaquage injustifié) ?",bad:'oui',nom:"Usage disproportionné de la force",refs:[['C.P.P.','2203']],dire:"la force employée lors de l'interpellation n'était ni nécessaire ni proportionnée, contrairement à ce qu'exige l'article 2203 du C.P.P.",ask:"Quelle résistance exacte justifiait le niveau de force employé ?"},
+ {id:'menottes',q:"Le client a-t-il été menotté sans être dangereux, en fuite ou en état d'arrestation ?",bad:'oui',nom:"Menottage injustifié",refs:[['C.P.P.','2204']],dire:"mon client a été menotté alors qu'il n'était ni dangereux, ni susceptible de fuir, ni en état d'arrestation (article 2204 du C.P.P.)",ask:"Pourquoi avez-vous menotté mon client à ce moment-là ?"},
+ {id:'scelle',q:"Un objet saisi a-t-il été conservé ou exploité plus de 24 h sans autorisation judiciaire ni validation du Procureur ?",bad:'oui',nom:"Scellé au-delà de 24 h sans autorisation",refs:[['C.P.P.','2302']],dire:"la pièce saisie a été conservée au-delà du délai de 24 heures sans autorisation, en violation de l'article 2302 du C.P.P. ; elle doit être écartée",ask:"Quand la pièce a-t-elle été saisie puis exploitée, et avec quelle autorisation ?"},
+ {id:'video',q:"Une vidéo (caméra-piéton, dashcam) existe-t-elle sans avoir été transmise à la défense ?",bad:'oui',nom:"Preuve non communiquée à la défense",refs:[['C.P.P.','4302']],dire:"une vidéo est mentionnée mais n'a jamais été communiquée à la défense ; l'article 4302 du C.P.P. garantit l'égalité des armes, je demande sa production",ask:"Votre caméra était-elle allumée ? Où se trouve l'enregistrement ?"},
+ {id:'temoin',q:"L'accusation repose-t-elle sur un témoin peu fiable (nuit, distance, hésitation) ?",bad:'oui',fond:true,nom:"Identification douteuse",refs:[['C.P.P.','1103']],dire:"l'identification repose sur un témoignage fragile, alors que la culpabilité doit être établie au-delà de tout doute raisonnable (article 1103 du C.P.P.)",ask:"Dans quelles conditions exactes le témoin a-t-il vu les faits (distance, luminosité) ?"},
+ {id:'comp2305',q:"Les agents ont-ils tenté une comparution procédurale ou fait accepter un plaider coupable avant les 15 minutes d'attente ?",bad:'oui',nom:"Comparution procédurale prématurée",refs:[['C.P.P.','2305']],dire:"une comparution procédurale a été tentée avant l'expiration du délai minimal de 15 minutes prévu par l'article 2305 du C.P.P. ; elle est irrégulière",ask:"Combien de temps avez-vous attendu la réponse du DOJ avant la comparution ?"},
+ {id:'legitime',q:"Le client affirme-t-il avoir agi pour se défendre d'une agression ?",bad:'oui',fond:true,nom:"Légitime défense",refs:[['C.P.','2201'],['C.P.','2202'],['C.P.','2203']],dire:"mon client a agi en légitime défense face à une agression illégale, imminente et réelle (articles 2201 et 2202 du Code pénal) ; l'ayant invoquée de manière crédible, il revient à l'accusation de prouver le contraire (article 2203)",ask:"Avez-vous recueilli des éléments sur le début de l'altercation ?"},
+ {id:'alibi',q:"Le client a-t-il un alibi vérifiable ?",bad:'oui',fond:true,nom:"Alibi",refs:[['C.P.P.','1102'],['C.P.P.','1103']],dire:"mon client dispose d'un alibi vérifiable ; la présomption d'innocence (article 1102 du C.P.P.) et l'exigence d'une preuve au-delà de tout doute raisonnable (article 1103) s'opposent à toute poursuite",ask:"Avez-vous vérifié où se trouvait mon client au moment des faits ?"},
+ {id:'bis',q:"Le client a-t-il déjà été jugé pour ces mêmes faits ?",bad:'oui',nom:"Déjà jugé pour les mêmes faits",refs:[['C.P.P.','1104']],dire:"mon client a déjà été jugé pour ces mêmes faits ; l'article 1104 du C.P.P. interdit de le poursuivre une seconde fois",ask:null},
+ {id:'aveux',q:"Les agents s'appuient-ils sur des aveux ou déclarations du client ?",info:true}
+];
+
+/* ---------- Détection par mots-clés dans les versions ---------- */
+const HINTS=[
+ {src:'agent',re:/fouill/,not:/arrest|garde a vue|k9|chien|consent|mandat|urgence/,chk:'fouilleBase',t:"La version de l'agent parle d'une fouille sans en donner la base légale."},
+ {src:'agent',re:/routine|aleatoire|au hasard|comportement suspect|air suspect|louche/,chk:'controle',t:"Le motif du contrôle semble vague (« routine », « suspect »…)."},
+ {src:'all',re:/camera|bodycam|body cam|video|dashcam|enregistr/,chk:'video',t:"Une vidéo est mentionnée : a-t-elle été transmise à la défense ?"},
+ {src:'all',re:/temoin/,chk:'temoin',t:"Un témoin est mentionné : vérifie les conditions de son identification."},
+ {src:'agent',re:/avou|reconnu les faits|aveu|a admis|a reconnu/,chk:'aveux',t:"L'agent s'appuie sur des aveux : vérifie qu'ils ont été recueillis après les droits Miranda et avec un avocat s'il en avait demandé un."},
+ {src:'agent',re:/menott/,chk:'menottes',t:"Menottage mentionné : était-il justifié (danger, fuite, arrestation) ?"},
+ {src:'all',re:/saisi|scelle/,chk:'scelle',t:"Saisie mentionnée : vérifie le délai de 24 h des scellés."},
+ {src:'all',re:/taser|matraque|plaqu|tir sur|coup de poing|frapp|tabass/,chk:'force',t:"Usage de la force mentionné : était-il nécessaire et proportionné ?"},
+ {src:'client',re:/avocat/,also:/demand|voulu|reclam|exige|appel/,chk:'avocat',t:"Ton client parle d'une demande d'avocat."},
+ {src:'client',re:/medecin|blesse|bless|hopital|saign|mal au|douleur/,chk:'medecin',t:"Ton client évoque une blessure ou un médecin."},
+ {src:'client',re:/(pas|jamais|aucun).{0,25}droits?|droits?.{0,30}(pas|jamais|tard)/,chk:'mirandaComplet',t:"Ton client conteste la lecture de ses droits."},
+ {src:'client',re:/(me|m'|j.?ai du|pour me) defend|il m.?a (attaque|frappe|agresse)|legitime|il a commence/,chk:'legitime',t:"Ton client invoque une forme de légitime défense."},
+ {src:'client',re:/j.?etais (a|chez|avec|au)|alibi|pas sur place|n.?etais pas/,chk:'alibi',t:"Ton client évoque un alibi."},
+ {src:'client',re:/plaider|signer|signe/,chk:'comp2305',t:"Ton client parle d'un plaider coupable signé avec les agents."}
+];
+
+/* ---------- Analyse ---------- */
+function asCharges(){return AS.motifs.filter(m=>m.sel!=null&&LIVRET[m.sel]).map(m=>LIVRET[m.sel])}
+function analyse(){
+  const ch=asCharges(),f=AS.fields,out={fortes:[],verifs:[],ok:[],asks:[]};
+  // Miranda (délai)
+  const a=parseHM(f.hArr),d=parseHM(f.hDroits);
+  if(a!=null&&d!=null){const delta=((d-a)%1440+1440)%1440;
+    if(delta>15)out.fortes.push({nom:`Droits Miranda notifiés ${delta} min après l'arrestation`,refs:[['C.P.P.','3101'],['C.P.P.','3102']],dire:`les droits Miranda ont été notifiés ${delta} minutes après l'arrestation, au-delà du délai de 15 minutes de l'article 3101 du C.P.P. ; toutes les déclarations recueillies sont irrecevables (article 3102)`,ask:"Pourquoi les droits n'ont-ils pas été notifiés dans les 15 minutes ? Une urgence médicale ou un danger l'empêchait-il (art. 3101.1) ?"});
+    else out.ok.push(`Droits Miranda notifiés ${delta} min après l'arrestation : dans le délai de 15 min (C.P.P. 3101).`);
+  }else out.verifs.push({nom:"Heure d'arrestation ou de lecture des droits manquante",refs:[['C.P.P.','3101']],dire:null,ask:"À quelle heure exacte mon client a-t-il été menotté, et à quelle heure ses droits lui ont-ils été notifiés ?"});
+  // Prescription
+  const j=parseInt(AS.jours);
+  if(j>0&&ch.length){const lim=Math.min(...ch.map(c=>delaiPrescription(c)??Infinity));
+    if(lim!==Infinity&&j>lim)out.fortes.push({nom:`Prescription possible (${j} j > ${lim} j)`,refs:[['C.P.','1602'],['C.P.','1604']],dire:`les faits remontent à ${j} jours ; le délai de prescription de l'article 1602 du Code pénal est de ${lim} jours, l'action pénale est éteinte, sauf acte d'enquête interruptif (article 1604)`,ask:"Quel acte d'enquête a été accompli entre les faits et l'interpellation ?"});
+  }
+  // Check-list
+  CHECKS.forEach(c=>{if(c.info||!c.bad)return;if(c.dep&&AS.chk[c.dep]!=='oui')return;const v=AS.chk[c.id];if(v===c.bad)out.fortes.push(c);});
+  // Mots-clés
+  const txt={agent:norm(AS.agentTxt),client:norm(AS.clientTxt),autres:norm(AS.autres)};txt.all=txt.agent+' '+txt.client+' '+txt.autres;
+  HINTS.forEach(h=>{const t=txt[h.src];if(!h.re.test(t))return;if(h.not&&h.not.test(t))return;if(h.also&&!h.also.test(t))return;
+    if(AS.chk[h.chk]!==undefined&&h.chk!=='aveux')return;const c=CHECKS.find(z=>z.id===h.chk);
+    out.verifs.push({nom:h.t,refs:c&&c.refs||[],ask:c&&c.ask,chk:h.chk});});
+  if(AS.chk.aveux==='oui'&&!out.fortes.some(x=>/Miranda|droits|avocat/i.test(x.nom)))out.verifs.push({nom:"Aveux : vérifie qu'ils ont été recueillis après les droits Miranda, et avec un avocat s'il en avait demandé un.",refs:[['C.P.P.','3101'],['C.P.P.','3102']],ask:"À quelle heure mon client a-t-il fait ces déclarations, et après quelle notification de ses droits ?"});
+  out.fortes.forEach(x=>x.ask&&out.asks.push(x.ask));out.verifs.forEach(x=>x.ask&&!out.asks.includes(x.ask)&&out.asks.push(x.ask));
+  ch.forEach(l=>{const t=tipsFor(l);if(t&&t.q&&!out.asks.includes(t.q))out.asks.push(t.q)});
+  return out;
+}
+function brouillon(an){
+  const ch=asCharges(),f=AS.fields,p=calcPeine(ch);
+  const proc=/procureure/i.test(AS.procNom||'')?'Madame la Procureure':'Monsieur le Procureur';
+  const client=[f.prenom,f.nom].filter(Boolean).join(' ')||'mon client';
+  const atts=ATTENUANTES.filter(a=>AS.att[a.id]);
+  let s=`${proc}, Maître ${AS.moi||'…'}, pour la défense de ${client}.\n\n`;
+  s+=`Mon client est poursuivi pour ${ch.map(c=>c.titre.toLowerCase()+' ('+c.art+')').join(', ')||'…'}.\n\n`;
+  const proc_=an.fortes.filter(x=>!x.fond),fond=an.fortes.filter(x=>x.fond);
+  if(proc_.length){s+=`Sur la forme, ${proc_.length>1?'plusieurs irrégularités entachent cette procédure':'une irrégularité entache cette procédure'}. `;proc_.forEach((x,i)=>{s+=(i?'Ensuite, ':'D\'abord, ')+x.dire+'. '});s+='\n\n'}
+  if(fond.length){s+='Sur le fond, ';fond.forEach((x,i)=>{s+=(i?'Par ailleurs, ':'')+x.dire+'. '});s+='\n\n'}
+  if(atts.length)s+=`${proc_.length||fond.length?'À titre subsidiaire, ':''}je vous demande de tenir compte, conformément à l'article 3303 du Code pénal, de ${atts.map(a=>a.nom.toLowerCase()).join(', ')}.\n\n`;
+  if(ch.length>1&&p.somme>p.min)s+=`Je rappelle qu'en application de l'article 3305 du Code pénal, seule la plus longue durée de détention, soit ${p.min} minutes, peut être retenue.\n\n`;
+  if(proc_.length)s+=`Je vous demande donc de constater ces irrégularités et de classer l'affaire sans suite${atts.length?', et à titre subsidiaire de prononcer une peine inférieure à la peine nominale':''}.`;
+  else if(fond.length)s+=`Le doute doit profiter à mon client : je vous demande de renoncer aux poursuites.`;
+  else s+=`Mon client reconnaît sa responsabilité. Je vous demande de retenir une peine inférieure à la peine nominale${p.min?`, en deçà des ${p.min} minutes de détention`:''}.`;
+  return s+`\n\nJe vous remercie.`;
+}
+
+/* ---------- Délais en direct ---------- */
+function timers(){
+  const f=AS.fields;if(!f.msgTime&&!f.hArr)return '';
+  const base=f.msgDate?new Date(f.msgDate+'T00:00:00'):new Date(new Date().toDateString());
+  const at=(min,dayShift=0)=>{const t=new Date(base);t.setDate(t.getDate()+dayShift);t.setMinutes(min);return t};
+  const now=new Date(),rows=[];
+  const fmtD=t=>`${pad(t.getHours())}h${pad(t.getMinutes())}${t.toDateString()!==now.toDateString()?' ('+t.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+')':''}`;
+  const left=t=>{const m=Math.round((t-now)/60000);return m>0?`<span class="tag green">reste ${m>=120?Math.floor(m/60)+' h '+pad(m%60):m+' min'}</span>`:`<span class="tag red">dépassé de ${-m>=120?Math.floor(-m/60)+' h':-m+' min'}</span>`};
+  const notif=parseHM(f.msgTime);
+  if(notif!=null){const n=at(notif);
+    rows.push(['Dossier publié (notification)',fmtD(n),'','']);
+    rows.push(['Ta réponse en tant qu\'avocat',fmtD(new Date(+n+10*60000)),left(new Date(+n+10*60000)),ref('C.P.P.','3104')]);
+    rows.push(['Ton arrivée au poste (si tu confirmes)',fmtD(new Date(+n+20*60000)),left(new Date(+n+20*60000)),ref('C.P.P.','3104')]);
+    rows.push(['Réponse du Procureur',fmtD(new Date(+n+15*60000)),left(new Date(+n+15*60000)),ref('C.P.P.','4204.1')]);}
+  const a=parseHM(f.hArr);
+  if(a!=null){const shift=notif!=null&&a>notif+60?-1:0;const ar=at(a,shift);
+    rows.push(['Fin maximale de la garde à vue',fmtD(new Date(+ar+24*3600000)),left(new Date(+ar+24*3600000)),ref('C.P.P.','3103')]);}
+  return `<table><tr><th>Échéance</th><th>Heure</th><th>Maintenant</th><th>Texte</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="small">${r[3]}</td></tr>`).join('')}</table>
+   <p class="muted small">Calculé à partir de l'heure du message (notification) et de l'heure d'arrestation. Mis à jour toutes les 15 secondes.</p>`;
+}
+setInterval(()=>{const el=document.getElementById('asTimers');if(el&&location.hash==='#assistant')el.innerHTML=timers()},15000);
+
+/* ---------- OCR (Tesseract.js, chargé à la demande) ---------- */
+function loadScript(src){return new Promise((ok,ko)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('chargement impossible'));document.head.appendChild(s)})}
+async function runOCR(file){
+  const st=document.getElementById('ocrState');const say=t=>{if(st)st.innerHTML=t};
+  try{
+    const url=URL.createObjectURL(file);const img=new Image();await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url});
+    const pv=document.getElementById('ocrPrev');if(pv){pv.src=url;pv.classList.remove('hide')}
+    const k=Math.min(3,Math.max(1,1800/img.width));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height),p=d.data;let sum=0;for(let i=0;i<p.length;i+=4)sum+=.299*p[i]+.587*p[i+1]+.114*p[i+2];
+    const dark=sum/(p.length/4)<128;for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];if(dark)g=255-g;p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);
+    say('⏳ Chargement du module de lecture (la première fois, quelques secondes)…');
+    await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+    const w=await Tesseract.createWorker('fra',1,{logger:m=>{if(m.status==='recognizing text')say(`⏳ Lecture de l'image… ${Math.round(m.progress*100)} %`)}});
+    const r=await w.recognize(c);await w.terminate();
+    AS.raw=r.data.text.trim();document.getElementById('asRaw').value=AS.raw;say('✅ Texte extrait. Vérifie-le si besoin, puis l\'analyse est faite automatiquement.');
+    applyParse();
+  }catch(e){say(`❌ Lecture impossible (${esc(e.message||e)}). Tu peux copier le texte du message Discord et le coller dans la zone de texte.`)}
+}
+function applyParse(){
+  const r=parseDossier(AS.raw);
+  Object.keys(r.fields).forEach(k=>{if(r.fields[k])AS.fields[k]=r.fields[k]});
+  AS.motifs=r.motifs.map(t=>({txt:t,...matchMotif(t)}));
+  saveAS();renderFiche();updateAna();
+}
+
+/* ---------- Rendu ---------- */
+const LIVRET_OPTS=()=>CLASSES.map(c=>`<optgroup label="${esc(c)}">${LIVRET.filter(l=>l.classe===c).map(l=>`<option value="${l.i}">${esc(l.art)} — ${esc(l.titre)}</option>`).join('')}</optgroup>`).join('');
+function renderAssistant(){
+  $app.innerHTML=`
+  <div class="row" style="justify-content:space-between"><h2>Assistant comparution</h2><button class="btn ghost sm" id="asReset">Nouveau dossier</button></div>
+  <p class="muted small">Pour une vraie comparution : colle le dossier, l'assistant identifie les chefs d'accusation, vérifie les délais et cherche les failles. Tout est enregistré dans ton navigateur, même si tu changes d'onglet.</p>
+  <div class="card"><h3>1. Dossier de comparution</h3>
+    <div class="drop" id="drop">📋 <b>Colle la capture ici (Ctrl+V)</b>, glisse-la, ou <u>choisis une image</u><input type="file" id="file" accept="image/*" class="hide"></div>
+    <p id="ocrState" class="small muted" style="margin:8px 0"></p><img id="ocrPrev" class="hide" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--line)">
+    <label class="small muted" style="display:block;margin-top:8px">Texte du dossier (rempli automatiquement, ou colle directement le texte copié depuis Discord)</label>
+    <textarea id="asRaw" style="min-height:150px" placeholder="Prénom : …&#10;Nom : …&#10;Motifs :&#10;…&#10;Heure d'arrestation : 22h56&#10;Heure de lecture des droits : 23h03">${esc(AS.raw)}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" id="asParse">Analyser le texte</button></div>
+  </div>
+  <div id="asFiche"></div>
+  <div class="card" id="asVers"></div>
+  <div id="asAna"></div>`;
+  const drop=document.getElementById('drop'),file=document.getElementById('file');
+  drop.onclick=()=>file.click();file.onchange=()=>file.files[0]&&runOCR(file.files[0]);
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
+  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))runOCR(f)};
+  const raw=document.getElementById('asRaw');raw.oninput=()=>{AS.raw=raw.value;saveAS()};
+  document.getElementById('asParse').onclick=()=>{AS.raw=raw.value;applyParse()};
+  document.getElementById('asReset').onclick=()=>{if(!confirmAbandon())return;AS=AS_DEFAULT();saveAS();renderAssistant()};
+  renderFiche();renderVersions();updateAna();
+}
+document.addEventListener('paste',e=>{if(location.hash!=='#assistant')return;const it=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();runOCR(it.getAsFile())}});
+
+function renderFiche(){
+  const el=document.getElementById('asFiche');if(!el)return;const f=AS.fields,ch=asCharges(),p=calcPeine(ch);
+  const fld=(k,l,w)=>`<label style="flex:1;min-width:${w||120}px" class="small muted">${l}<input type="text" data-f="${k}" value="${esc(f[k])}"></label>`;
+  const conf={sure:'<span class="tag green">sûr</span>',probable:'<span class="tag gold">probable</span>',doute:'<span class="tag red">à vérifier</span>',manuel:'<span class="tag">manuel</span>'};
+  const maxCl=ch.length?Math.max(...ch.map(c=>c.niv)):null;
+  el.innerHTML=`<div class="card"><h3>2. Fiche et chefs d'accusation</h3>
+    <div class="row">${fld('prenom','Prénom')}${fld('nom','Nom')}${fld('poste','Poste')}${fld('agent','Agent en charge')}${fld('avocat','Avocat demandé',90)}</div>
+    <div class="row" style="margin-top:8px">${fld('hArr','Heure d\'arrestation (menottes)')}${fld('hDroits','Heure de lecture des droits')}${fld('msgTime','Heure du message (notification)')}${fld('msgDate','Date (AAAA-MM-JJ)')}</div>
+    <div class="row" style="margin-top:8px">${`<label style="flex:1;min-width:160px" class="small muted">Ton nom d'avocat (pour le brouillon)<input type="text" id="asMoi" value="${esc(AS.moi)}"></label>`}<label style="flex:1;min-width:160px" class="small muted">Procureur(e) en charge<input type="text" id="asProc" value="${esc(AS.procNom||'')}" placeholder="ex. Procureure Steele"></label><label style="flex:1;min-width:160px" class="small muted">Faits commis il y a (jours)<input type="text" id="asJours" value="${esc(AS.jours)}" placeholder="0 = aujourd'hui"></label></div>
+    <h4 style="margin-top:16px">Motifs → livret des peines</h4>
+    <div style="overflow:auto"><table><tr><th>Motif écrit par l'agent</th><th>Article retenu</th><th></th><th>Amende</th><th>Détention</th><th></th></tr>
+    ${AS.motifs.map((m,i)=>{const l=m.sel!=null?LIVRET[m.sel]:null;return `<tr><td>${esc(m.txt)}</td><td><select data-m="${i}" style="min-width:260px"><option value="">— choisir —</option>${LIVRET_OPTS()}</select></td><td>${conf[m.conf]||''}</td><td>${l?esc(l.amendeTxt):''}</td><td>${l&&l.min?l.min+' min':l?'—':''}</td><td><button class="btn ghost sm" data-del="${i}">✕</button></td></tr>`}).join('')}
+    </table></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="addM">+ Ajouter un chef</button></div>
+    ${ch.length?`<div class="fb mid" style="margin-top:12px"><b>Peine nominale encourue</b> : ${peineTxt(p)}${p.somme>p.min?` <span class="small">(seule la plus longue détention s'applique : ${ref('C.P.','3305')}, et non ${p.somme} min)</span>`:''}<br>
+      <span class="small">${p.tribunal?'<span class="tag red">Tribunal</span> Affaire réservée au tribunal : pas de comparution procédurale par les agents (C.P.P. 2305). ':''}${maxCl>=4?`Crime : le Procureur doit être informé (${ref('C.P.P.','4103')}). `:maxCl>=2?`Délit : le Procureur décide dès que l'individu demande un avocat (${ref('C.P.P.','4102')}). `:`Infractions mineures uniquement : les agents décident des poursuites (${ref('C.P.P.','4101')}). `}${p.bracelet?'Bracelet électronique possible en attendant l\'audience. ':''}${ch.filter(c=>c.notes&&!/^Tribunal$/.test(c.notes)).map(c=>`<br>• ${esc(c.art)} : ${esc(c.notes)}`).join('')}</span></div>`:''}
+    <h4 style="margin-top:16px">Délais en direct</h4><div id="asTimers">${timers()||'<p class="muted small">Renseigne l\'heure du message et l\'heure d\'arrestation.</p>'}</div>
+  </div>`;
+  el.querySelectorAll('select[data-m]').forEach(s=>{const m=AS.motifs[+s.dataset.m];if(m.sel!=null)s.value=m.sel;s.onchange=()=>{m.sel=s.value===''?null:+s.value;m.conf='manuel';saveAS();renderFiche();updateAna()}});
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{AS.motifs.splice(+b.dataset.del,1);saveAS();renderFiche();updateAna()});
+  document.getElementById('addM').onclick=()=>{AS.motifs.push({txt:'(ajouté)',sel:null,conf:'manuel'});saveAS();renderFiche()};
+  el.querySelectorAll('[data-f]').forEach(i=>i.oninput=()=>{AS.fields[i.dataset.f]=i.value;saveAS();document.getElementById('asTimers').innerHTML=timers();debAna()});
+  document.getElementById('asMoi').oninput=e=>{AS.moi=e.target.value;LS.set('brp_moi',AS.moi);saveAS();debAna()};
+  document.getElementById('asProc').oninput=e=>{AS.procNom=e.target.value;saveAS();debAna()};
+  document.getElementById('asJours').oninput=e=>{AS.jours=e.target.value;saveAS();debAna()};
+}
+let _deb;const debAna=()=>{clearTimeout(_deb);_deb=setTimeout(updateAna,350)};
+function renderVersions(){
+  const el=document.getElementById('asVers');
+  const tri=c=>`<div class="tri" data-c="${c.id}">${['oui','non','?'].map(v=>`<button class="${(AS.chk[c.id]||'?')===v?'on '+(v==='?'||!c.bad?'n':c.bad===v?'b':'g'):''}" data-v="${v}">${v==='?'?'Je ne sais pas':v==='oui'?'Oui':'Non'}</button>`).join('')}</div>`;
+  el.innerHTML=`<h3>3. Versions et informations</h3>
+    <div class="row" style="align-items:stretch">
+      <label style="flex:1;min-width:260px" class="small muted">Version des faits de l'agent<textarea id="asAgent" style="min-height:140px" placeholder="Ce que l'agent raconte en comparution…">${esc(AS.agentTxt)}</textarea></label>
+      <label style="flex:1;min-width:260px" class="small muted">Ce que dit ton client<textarea id="asClient" style="min-height:140px" placeholder="Sa version, ce qu'il conteste, ses demandes (avocat, médecin)…">${esc(AS.clientTxt)}</textarea></label>
+    </div>
+    <label class="small muted" style="display:block;margin-top:8px">Autres éléments (témoins, preuves, vidéos, saisies…)<textarea id="asAutres" style="min-height:70px">${esc(AS.autres)}</textarea></label>
+    <h4 style="margin-top:16px">Check-list de procédure</h4>
+    <div id="asChk">${CHECKS.filter(c=>!c.dep||AS.chk[c.dep]==='oui').map(c=>`<div class="chkrow"><span>${esc(c.q)} ${c.refs?`<span class="small">${refs(c.refs)}</span>`:''}</span>${tri(c)}</div>`).join('')}</div>
+    <h4 style="margin-top:16px">Circonstances atténuantes connues <span class="small">${ref('C.P.','3303')}</span></h4>
+    <div class="row">${ATTENUANTES.map(a=>`<label class="inl"><input type="checkbox" data-att="${a.id}" ${AS.att[a.id]?'checked':''}> ${esc(a.nom)}</label>`).join('')}</div>`;
+  [['asAgent','agentTxt'],['asClient','clientTxt'],['asAutres','autres']].forEach(([id,k])=>{document.getElementById(id).oninput=e=>{AS[k]=e.target.value;saveAS();debAna()}});
+  el.querySelectorAll('.tri button').forEach(b=>b.onclick=()=>{const id=b.parentElement.dataset.c,v=b.dataset.v;if(v==='?')delete AS.chk[id];else AS.chk[id]=v;saveAS();renderVersions();updateAna()});
+  el.querySelectorAll('[data-att]').forEach(i=>i.onchange=()=>{AS.att[i.dataset.att]=i.checked;saveAS();updateAna()});
+}
+function updateAna(){
+  const el=document.getElementById('asAna');if(!el)return;const an=analyse(),ch=asCharges();
+  const atts=ATTENUANTES.filter(a=>AS.att[a.id]);
+  const strat=an.fortes.some(x=>!x.fond)?{c:'ok',t:"<b>Demande l'abandon des poursuites</b> (ou des chefs concernés) pour vice de procédure, et refuse un plaider coupable à la peine nominale."}
+    :an.fortes.length?{c:'ok',t:"<b>Conteste les faits</b> : le doute doit profiter à ton client (C.P.P. 1103). Si le Procureur maintient, demande le renvoi devant le juge."}
+    :atts.length?{c:'mid',t:"<b>Négocie la peine</b> : aucune faille confirmée pour l'instant, mais des circonstances atténuantes (C.P. 3303) justifient une peine inférieure à la peine nominale."}
+    :{c:'mid',t:"<b>Aucune faille confirmée pour l'instant.</b> Interroge les agents (questions ci-dessous) et ton client sur sa situation (casier, travail, coopération…) avant d'accepter quoi que ce soit."};
+  const item=(x,cls)=>`<div class="faille ${cls}"><b>${esc(x.nom)}</b> ${x.refs&&x.refs.length?`<span class="small">· ${refs(x.refs)}</span>`:''}${x.dire?`<div class="small quote" style="margin-top:4px">« ${esc(x.dire.charAt(0).toUpperCase()+x.dire.slice(1))}. »</div>`:''}${x.ask?`<div class="small muted" style="margin-top:4px">❓ ${esc(x.ask)}</div>`:''}</div>`;
+  el.innerHTML=`<div class="card"><h3>4. Analyse</h3>
+    <div class="fb ${strat.c}">${strat.t}</div>
+    <h4>🔴 Failles confirmées (${an.fortes.length})</h4>${an.fortes.length?an.fortes.map(x=>item(x,'f')).join(''):'<p class="muted small">Aucune pour l\'instant : réponds à la check-list et complète les versions.</p>'}
+    ${an.verifs.length?`<h4>🟠 À vérifier (${an.verifs.length})</h4>${an.verifs.map(x=>item(x,'v')).join('')}<p class="muted small">Réponds à la question correspondante dans la check-list pour confirmer ou écarter.</p>`:''}
+    ${an.ok.length?`<h4>🟢 Points réguliers</h4><ul class="small">${an.ok.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+    ${ch.length?`<h4>⚖️ Par chef d'accusation : ce que l'accusation doit prouver</h4>${ch.map(l=>{const a=getArt(l.code,'Art. '+l.num.replace(/\.$/,'')),t=tipsFor(l);return `<details><summary>${esc(l.art)} — ${esc(l.titre)}</summary>${a?`<p class="small muted" style="white-space:pre-line">${esc(a.t)}</p>`:''}${t?`<ul class="small">${t.p.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="small">Fais prouver chaque élément de l\'article : la charge de la preuve pèse sur l\'accusation (C.P.P. 1103).</p>'}</details>`}).join('')}`:''}
+    ${an.asks.length?`<h4>❓ Questions à poser aux agents</h4><ol class="small">${an.asks.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>`:''}
+    <h4>📝 Brouillon de tes observations</h4>
+    <textarea id="asDraft" style="min-height:220px">${esc(brouillon(an))}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="asCopy">Copier</button><span class="muted small">Le brouillon se régénère quand le dossier change : copie-le avant de le modifier.</span></div>
+  </div>`;
+  document.getElementById('asCopy').onclick=()=>{const t=document.getElementById('asDraft');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>toast('Copié ✓'),()=>{document.execCommand('copy');toast('Copié ✓')})};
 }
 
 /* ===================================================================== */
